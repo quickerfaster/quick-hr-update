@@ -335,6 +335,7 @@ The user profile dropdown (top-right) also supports drawer-based actions:
 |------|--------|---------------|
 | **My Portal** | `navigate` | `/hr/my-portal` |
 | **Edit My Account** | `openDrawer` | User account form (`admin.user`) — name, email, password |
+| **Give Feedback** | `openDrawer` | Feedback form — report issues, suggest features, ask questions, file complaints |
 | **My Preferences** | `navigate` | User preferences page |
 
 > **"Edit My Account" vs "Update My Info"**: "Edit My Account" edits your **user/auth record** (login name, email, password). "Update My Info" edits your **employee record** (first name, last name, work email, phone). They are different records in the system.
@@ -342,6 +343,41 @@ The user profile dropdown (top-right) also supports drawer-based actions:
 ### 6.3 Leave Hub — Report Absence
 
 The **Leave Hub** (`/hr/leave-hub`) also has a **Report Absence** action card on the Overview tab, and a dedicated **Report Absence** tab. Both open the absence report wizard in a drawer. See the [Absence Report Guide](../attendance/absence-report.md) for full details.
+
+### 6.4 Giving Feedback
+
+Employees can submit feedback, report issues, or file complaints through multiple channels:
+
+| Channel | How to Access | What It's For |
+|---------|--------------|---------------|
+| **Give Feedback** (top nav menu) | 👤 → Give Feedback | Report bugs, suggest features, ask questions, file complaints |
+| **Post-Wizard 👍/👎** | After completing a leave request or absence report | Quick satisfaction rating |
+| **Pulse Survey** | My Portal dashboard widget (periodic) | Workplace satisfaction |
+
+#### Give Feedback Form
+
+Opens a drawer with four options:
+
+| Option | Use For | Anonymous? |
+|--------|---------|------------|
+| 🐛 **Report Issue** | App bugs, errors, broken features | Optional |
+| 💡 **Suggest Feature** | Ideas for improvement | Optional |
+| ❓ **Ask Question** | How-to, policy questions | Optional |
+| ⚠️ **File Complaint** | Workplace issues, HR concerns | Recommended |
+
+> **Anonymous submissions**: Check "Submit anonymously" to hide your identity. Recommended for sensitive complaints. HR managers and admins can still see the complaint content but not who submitted it.
+
+#### Post-Wizard Micro-Feedback
+
+After completing a leave request or absence report, you'll see 👍 and 👎 buttons on the success screen. Clicking 👎 expands a text field where you can explain what went wrong. This helps us improve the experience.
+
+#### Pulse Survey
+
+A periodic survey widget appears on the My Portal dashboard asking about your workplace satisfaction. Click an emoji (😞 😐 😊 😍) to respond, or dismiss it. One response per survey period.
+
+### 6.5 For HR Managers — Complaints View
+
+HR managers can review employee complaints at **Manage → Complaints** (`/hr/feedback`). This shows only complaints for your company, with read-only access to details and resolution status. Full feedback management (all categories, status changes) is available to admins at `/admin/user-feedback`.
 
 ---
 
