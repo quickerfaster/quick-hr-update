@@ -272,6 +272,15 @@ return [
                 'order' => 5,
                 'page_title' => NULL,
             ],
+            [
+                'key' => 'user_feedback',
+                'label' => 'Complaints',
+                'icon' => 'fas fa-comment-dots',
+                'route' => '/hr/feedback',
+                'permission' => 'view_user_feedback',
+                'order' => 6,
+                'page_title' => NULL,
+            ],
         ],
         'onboarding' => [
             [

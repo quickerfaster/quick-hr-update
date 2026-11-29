@@ -50,6 +50,10 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::redirect('/hr/my-documents', '/hr/my-profile');
     Route::redirect('/attendance/my-attendance', '/hr/my-profile');
 
+    Route::get('/hr/feedback', function () {
+        return view('hr::feedback');
+    })->name('hr.feedback');
+
     Route::get('/hr/team-calendar', function () {
         return view('hr::team-calendar');
     })->name('hr.team-calendar');
