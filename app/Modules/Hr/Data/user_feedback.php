@@ -67,6 +67,28 @@ return [
             ],
             'filterable' => true,
         ],
+        'admin_notes' => [
+            'display' => 'inline',
+            'field_type' => 'textarea',
+            'label' => 'Admin Notes',
+        ],
+        'resolved_by' => [
+            'display' => 'inline',
+            'field_type' => 'select',
+            'label' => 'Resolved By',
+            'relationship' => [
+                'model' => config('ui-library.user.model', 'App\\Models\\User'),
+                'type' => 'belongsTo',
+                'display_field' => 'name',
+                'dynamic_property' => 'resolver',
+                'foreign_key' => 'resolved_by',
+            ],
+        ],
+        'resolved_at' => [
+            'display' => 'inline',
+            'field_type' => 'datetimepicker',
+            'label' => 'Resolved At',
+        ],
         'created_at' => [
             'display' => 'inline',
             'field_type' => 'datetimepicker',
