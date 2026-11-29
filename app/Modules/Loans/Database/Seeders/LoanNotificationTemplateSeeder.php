@@ -146,42 +146,42 @@ class LoanNotificationTemplateSeeder extends Seeder
         // the My Loans URL instead of using the admin {url}.
         $workflowTemplates = [
             [
-                'type'          => 'workflow_submitted_initiator',
+                'type'          => 'loan_request.workflow_submitted_initiator',
                 'channel'       => 'database',
                 'subject'       => 'Loan Request Submitted: {title}',
                 'body_template' => 'Your loan request {title} has been submitted for approval. You will be notified when it is reviewed.',
                 'locale'        => 'en',
             ],
             [
-                'type'          => 'workflow_submitted_initiator',
+                'type'          => 'loan_request.workflow_submitted_initiator',
                 'channel'       => 'mail',
                 'subject'       => 'Loan Request Submitted: {title}',
                 'body_template' => "Your loan request {title} has been submitted for approval.\n\nYou will be notified when a decision has been made.\n\nView your loans: " . url('/hr/my-loans') . "\n\nThank you.",
                 'locale'        => 'en',
             ],
             [
-                'type'          => 'workflow_stage_advanced',
+                'type'          => 'loan_request.workflow_stage_advanced',
                 'channel'       => 'database',
                 'subject'       => 'Loan Request Progress: {title}',
                 'body_template' => 'Your loan request {title} has advanced to the next approval stage.',
                 'locale'        => 'en',
             ],
             [
-                'type'          => 'workflow_stage_advanced',
+                'type'          => 'loan_request.workflow_stage_advanced',
                 'channel'       => 'mail',
                 'subject'       => 'Loan Request Update: {title}',
                 'body_template' => "Your loan request {title} has advanced to the next stage of the approval process.\n\nView your loans: " . url('/hr/my-loans') . "\n\nThank you.",
                 'locale'        => 'en',
             ],
             [
-                'type'          => 'workflow_completed',
+                'type'          => 'loan_request.workflow_completed',
                 'channel'       => 'database',
                 'subject'       => 'Loan Request Decision: {title}',
                 'body_template' => 'The approval process for your loan request {title} has been completed. Status: {workflow_status}.',
                 'locale'        => 'en',
             ],
             [
-                'type'          => 'workflow_completed',
+                'type'          => 'loan_request.workflow_completed',
                 'channel'       => 'mail',
                 'subject'       => 'Loan Request Decision: {title}',
                 'body_template' => "The approval process for your loan request {title} has been completed.\n\nStatus: {workflow_status}\n\nView your loans: " . url('/hr/my-loans') . "\n\nThank you.",
