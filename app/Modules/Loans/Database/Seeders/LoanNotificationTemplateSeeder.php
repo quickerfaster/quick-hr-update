@@ -128,9 +128,11 @@ class LoanNotificationTemplateSeeder extends Seeder
         }
 
         // ─── Workflow Notification Templates ─────────────────────
-        // The library seeds four workflow types (workflow_submitted,
-        // workflow_approved, workflow_rejected, workflow_recalled).
-        // The consuming app must seed the three initiator-feedback types.
+        // All workflow types must be prefixed with 'loan_request.' to avoid
+        // colliding with leave_request templates. This includes both the
+        // approver-facing types (submitted, approved, rejected, recalled,
+        // cancelled) and initiator-facing types (submitted_initiator,
+        // stage_advanced, workflow_completed).
         $this->seedWorkflowTemplates();
     }
 
@@ -145,6 +147,78 @@ class LoanNotificationTemplateSeeder extends Seeder
         // {employee_name}. For ESS/employee-facing notifications, we hardcode
         // the My Loans URL instead of using the admin {url}.
         $workflowTemplates = [
+            // ─── Approver-facing templates ──────────────────────
+            [
+                'type'          => 'loan_request.workflow_submitted',
+                'channel'       => 'database',
+                'subject'       => 'Loan Request Requires Approval: {title}',
+                'body_template' => 'A new loan request {title} requires your approval. View details: {url}',
+                'locale'        => 'en',
+            ],
+            [
+                'type'          => 'loan_request.workflow_submitted',
+                'channel'       => 'mail',
+                'subject'       => 'Loan Request Requires Approval: {title}',
+                'body_template' => "A new loan request {title} has been submitted and requires your approval.\n\nView details: {url}\n\nThank you.",
+                'locale'        => 'en',
+            ],
+            [
+                'type'          => 'loan_request.workflow_approved',
+                'channel'       => 'database',
+                'subject'       => 'Loan Request Approved: {title}',
+                'body_template' => 'Loan request {title} has been approved at step "{step_name}".',
+                'locale'        => 'en',
+            ],
+            [
+                'type'          => 'loan_request.workflow_approved',
+                'channel'       => 'mail',
+                'subject'       => 'Loan Request Approved: {title}',
+                'body_template' => "Loan request {title} has been approved at step \"{step_name}\".\n\nView details: {url}\n\nThank you.",
+                'locale'        => 'en',
+            ],
+            [
+                'type'          => 'loan_request.workflow_rejected',
+                'channel'       => 'database',
+                'subject'       => 'Loan Request Rejected: {title}',
+                'body_template' => 'Loan request {title} was rejected at step "{step_name}". View details: {url}',
+                'locale'        => 'en',
+            ],
+            [
+                'type'          => 'loan_request.workflow_rejected',
+                'channel'       => 'mail',
+                'subject'       => 'Loan Request Rejected: {title}',
+                'body_template' => "Loan request {title} was rejected at step \"{step_name}\".\n\nView details: {url}\n\nThank you.",
+                'locale'        => 'en',
+            ],
+            [
+                'type'          => 'loan_request.workflow_recalled',
+                'channel'       => 'database',
+                'subject'       => 'Loan Request Recalled: {title}',
+                'body_template' => 'Loan request {title} has been recalled by the submitter.',
+                'locale'        => 'en',
+            ],
+            [
+                'type'          => 'loan_request.workflow_recalled',
+                'channel'       => 'mail',
+                'subject'       => 'Loan Request Recalled: {title}',
+                'body_template' => "Loan request {title} has been recalled by the submitter.\n\nView details: {url}\n\nThank you.",
+                'locale'        => 'en',
+            ],
+            [
+                'type'          => 'loan_request.workflow_cancelled',
+                'channel'       => 'database',
+                'subject'       => 'Loan Request Cancelled: {title}',
+                'body_template' => 'Loan request {title} has been cancelled.',
+                'locale'        => 'en',
+            ],
+            [
+                'type'          => 'loan_request.workflow_cancelled',
+                'channel'       => 'mail',
+                'subject'       => 'Loan Request Cancelled: {title}',
+                'body_template' => "Loan request {title} has been cancelled.\n\nView details: {url}\n\nThank you.",
+                'locale'        => 'en',
+            ],
+            // ─── Initiator-facing templates ────────────────────
             [
                 'type'          => 'loan_request.workflow_submitted_initiator',
                 'channel'       => 'database',
