@@ -593,6 +593,19 @@
 
             flatpickr(el, config);
         });
+
+        // Initialize datetimepickers with time selection and UTC conversion
+        document.querySelectorAll('[data-datetimepicker]').forEach(function (el) {
+            if (el._flatpickr) return;
+
+            flatpickr(el, {
+                enableTime: true,
+                dateFormat: 'Y-m-d H:i',
+                time_24hr: true,
+                allowInput: true,
+                utc: true,  // Display in local time, submit in UTC
+            });
+        });
     }
 
     // Initialize a single element with flatpickr (idempotent).
@@ -601,10 +614,27 @@
     function initFlatpickrOnElement(el) {
         if (typeof flatpickr === 'undefined') return;
         if (el._flatpickr) return;
-        var config = {};
+
+        // Datetimepicker config
+        if (el.matches && el.matches('[data-datetimepicker]')) {
+            flatpickr(el, {
+                enableTime: true,
+                dateFormat: 'Y-m-d H:i',
+                time_24hr: true,
+                allowInput: true,
+                utc: true,
+            });
+            return;
+        }
+
+        // Datepicker config
+        var config = {
+            dateFormat: 'Y-m-d',
+            allowInput: true,
+        };
         var calendarConfig = el.getAttribute('data-calendar-config');
         if (calendarConfig) {
-            try { config = JSON.parse(calendarConfig); } catch (e) {}
+            try { var extra = JSON.parse(calendarConfig); Object.assign(config, extra); } catch (e) {}
         }
         flatpickr(el, config);
     }
@@ -660,12 +690,12 @@
                     mutation.addedNodes.forEach(function (node) {
                         if (node.nodeType === 1) {
                             // Check the added node itself
-                            if (node.matches && node.matches('[data-datepicker]')) {
+                            if (node.matches && (node.matches('[data-datepicker]') || node.matches('[data-datetimepicker]'))) {
                                 initFlatpickrOnElement(node);
                             }
                             // Check descendants
                             if (node.querySelectorAll) {
-                                node.querySelectorAll('[data-datepicker]').forEach(initFlatpickrOnElement);
+                                node.querySelectorAll('[data-datepicker], [data-datetimepicker]').forEach(initFlatpickrOnElement);
                             }
                         }
                     });
