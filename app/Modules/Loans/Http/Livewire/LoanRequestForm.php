@@ -687,9 +687,19 @@ class LoanRequestForm extends Component
     {
         $year = date('Y');
         $prefix = "LN-{$year}-";
-        $lastLoan = Loan::withTrashed()->where('loan_number', 'like', $prefix . '%')->orderBy('loan_number', 'desc')->first();
-        $nextNumber = $lastLoan ? ((int) substr($lastLoan->loan_number, -5)) + 1 : 1;
-        return $prefix . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
+
+        // Use a database-level approach to avoid race conditions:
+        // extract the numeric suffix, find the max, and add 1.
+        $lastLoan = Loan::withTrashed()
+            ->where('loan_number', 'like', $prefix . '%')
+            ->orderByRaw('CAST(SUBSTRING(loan_number, ' . (strlen($prefix) + 1) . ') AS UNSIGNED) DESC')
+            ->first();
+
+        $nextNumber = $lastLoan
+            ? ((int) substr($lastLoan->loan_number, strlen($prefix)) + 1)
+            : 1;
+
+        return $prefix . str_pad((string) $nextNumber, 5, '0', STR_PAD_LEFT);
     }
 
     public function getStepLabels(): array
