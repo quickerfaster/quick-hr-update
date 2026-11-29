@@ -241,6 +241,27 @@ return [
         ],
 
         /*
+         * ─── Row 5: Pulse Survey ──────────────────────────────────
+         * Periodic employee satisfaction survey. Dismissible per user.
+         * Responses stored in user_feedback table.
+         */
+        [
+            'type'       => 'pulse_survey',
+            'title'      => 'Quick Survey',
+            'icon'       => 'fas fa-chart-bar',
+            'color'      => 'primary',
+            'width'      => 12,
+            'survey_key' => 'ess_quarterly',
+            'question'   => 'How satisfied are you with your work experience?',
+            'options'    => [
+                ['value' => 'very_dissatisfied', 'emoji' => '😞', 'label' => 'Very Dissatisfied'],
+                ['value' => 'dissatisfied',     'emoji' => '😐', 'label' => 'Dissatisfied'],
+                ['value' => 'satisfied',        'emoji' => '😊', 'label' => 'Satisfied'],
+                ['value' => 'very_satisfied',   'emoji' => '😍', 'label' => 'Very Satisfied'],
+            ],
+        ],
+
+        /*
          * ─── Row 5: Team Who's Out ────────────────────────────────
          * Shows team members on leave today. Queries approved
          * LeaveRequests scoped to the current company (via
