@@ -17,7 +17,10 @@ return [
             'field_type' => 'select',
             'label' => 'Category',
             'options' => [
-                'complaint' => '⚠️ File Complaint',
+                'issue'      => '🐛 Report Issue',
+                'suggestion' => '💡 Suggest Feature',
+                'question'   => '❓ Ask Question',
+                'complaint'  => '⚠️ File Complaint',
             ],
             'filterable' => true,
         ],
@@ -136,18 +139,20 @@ return [
                 '4' => 'user_id',
             ],
         ],
-        'status_info' => [
-            'title' => 'Status',
+        'resolution' => [
+            'title' => 'Resolution',
             'groupType' => 'hr',
             'icon' => 'fas fa-check-circle',
             'fields' => [
                 '0' => 'status',
-                '1' => 'created_at',
+                '1' => 'admin_notes',
+                '2' => 'resolved_by',
+                '3' => 'resolved_at',
             ],
         ],
     ],
     'switchViews' => [
-        'default' => 'table',
+        'default' => 'list',
         'list' => [
             'enabled' => true,
             'titleFields' => [
