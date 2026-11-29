@@ -68,6 +68,7 @@ return array (
   array (
     'title' => 'Leave Request Submitted!',
     'message' => 'Your leave request has been submitted for approval. You\'ll be notified when it\'s reviewed.',
+    'show_feedback' => true,
     'actions' =>
     array (
       0 =>

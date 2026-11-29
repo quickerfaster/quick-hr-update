@@ -75,6 +75,7 @@ return [
     'completion' => [
         'title'   => 'Absence Reported Successfully',
         'message' => 'Your manager has been notified. If you selected "Create draft leave request", you can complete it from My Leaves.',
+        'show_feedback' => true,
         'actions' => [
             0 => [
                 'label'   => 'View My Attendance',
