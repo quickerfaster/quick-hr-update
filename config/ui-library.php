@@ -960,6 +960,16 @@ return [
                 ],
             ],
             [
+                'label' => 'Give Feedback',
+                'icon' => 'fas fa-comment-dots',
+                'event' => 'openDrawer',
+                'params' => [
+                    'component' => 'qf.feedback-form',
+                    'params' => [],
+                    'title' => 'Give Feedback',
+                ],
+            ],
+            [
                 'label' => 'My Preferences',
                 'url' => null,
                 'icon' => 'fas fa-sliders-h',
