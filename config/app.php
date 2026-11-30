@@ -118,6 +118,8 @@ return [
     |
     */
 
+    'whats_new_version' => env('WHATS_NEW_VERSION', null),
+
     'maintenance' => [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),

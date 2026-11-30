@@ -241,6 +241,20 @@ return [
         ],
 
         /*
+         * ─── Row 5: Company Announcements ─────────────────────────
+         * Shows active company announcements scoped to the current
+         * company and user's role. Dismissible per announcement.
+         */
+        [
+            'type'  => 'announcements',
+            'title' => 'Company Announcements',
+            'icon'  => 'fas fa-bullhorn',
+            'color' => 'primary',
+            'width' => 6,
+            'limit' => 5,
+        ],
+
+        /*
          * ─── Row 5: Pulse Survey ──────────────────────────────────
          * Periodic employee satisfaction survey. Dismissible per user.
          * Responses stored in user_feedback table.
