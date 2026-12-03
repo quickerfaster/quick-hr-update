@@ -28,14 +28,6 @@ class ClockEventController extends Controller
     }
 
     /**
-     * Convert latitude/longitude from decimal degrees to microdegrees
-     */
-    private function convertToMicrodegrees($decimal)
-    {
-        return $decimal ? (int) round($decimal * 1_000_000) : null;
-    }
-
-    /**
      * Convert Android event type to internal event type
      */
     private function convertEventType($androidEventType)
@@ -87,9 +79,8 @@ class ClockEventController extends Controller
             'location_name' => $validatedEvent['location_name'] ?? null,
             'timezone' => $validatedEvent['timezone'] ?? null,
             'notes' => $validatedEvent['notes'] ?? null,
-            'latitude' => $this->convertToMicrodegrees($validatedEvent['latitude'] ?? null),
-            'longitude' => $this->convertToMicrodegrees($validatedEvent['longitude'] ?? null),
-            'raw_android_payload' => json_encode($validatedEvent), // Store original for debugging
+            'latitude' => $validatedEvent['latitude'] ?? null,
+            'longitude' => $validatedEvent['longitude'] ?? null,
         ];
     }
 
