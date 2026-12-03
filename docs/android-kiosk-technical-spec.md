@@ -992,6 +992,180 @@ with open('mobilefacenet_quantized.tflite', 'wb') as f:
 
 ---
 
+## 12. Device Activation Flow
+
+### Overview
+
+Instead of admin email/password, the kiosk uses an **activation code** generated from the WidelyHR web dashboard. This is how Square, Shopify, and every POS system provisions hardware.
+
+### Activation Flow
+
+```
+1. WidelyHR admin: System Module → Devices → "Add Device" → generates activation code
+2. Code is shared with client admin (email, SMS, or shown on dashboard)
+3. Kiosk app first launch → "Welcome" screen:
+   a. Enter Server URL (or select from dropdown)
+   b. Enter Activation Code (XXXX-XXXX-XXXX)
+4. App calls POST /api/kiosk/activate → server validates:
+   - Code is valid and unused
+   - Code belongs to the matching server URL's company
+5. Server returns: Bearer token, company_id, company_name, kiosk_config
+6. Device stores token → downloads employees → enters kiosk mode
+```
+
+### API Endpoint
+
+```
+POST /api/kiosk/activate
+Content-Type: application/json
+Body: {
+  "activation_code": "ABCD-1234-EFGH",
+  "device_id": "android-device-uuid",
+  "device_name": "Main Entrance Tablet",
+  "device_model": "Samsung Tab A",
+  "app_version": "1.0.0"
+}
+Response: {
+  "success": true,
+  "token": "bearer-token-here",
+  "expires_at": "2026-12-10T00:00:00Z",
+  "company_id": "uuid-456",
+  "company_name": "Acme Corp",
+  "config": {
+    "sync_interval_minutes": 15,
+    "face_match_threshold": 0.65,
+    "require_geofence": false,
+    "allowed_clock_methods": ["face"],
+    "kiosk_mode_enabled": true
+  }
+}
+```
+
+### Activation Code Generation (Server)
+
+```php
+// In the platform System Module
+$code = strtoupper(substr(md5(uniqid()), 0, 12));
+$code = substr($code, 0, 4) . '-' . substr($code, 4, 4) . '-' . substr($code, 8, 4);
+// Result: "ABCD-1234-EFGH"
+```
+
+---
+
+## 13. Server-Side Device Management
+
+### `kiosk_devices` Table (Platform DB)
+
+| Column | Type | Purpose |
+|--------|------|---------|
+| `id` | bigint | PK |
+| `activation_code` | string(20) unique | One-time use code |
+| `activation_code_used` | boolean | Prevents reuse |
+| `company_id` | bigint FK | Which client |
+| `device_id` | string nullable | Android device UUID (set on activation) |
+| `device_name` | string | Human-readable name |
+| `device_model` | string | Hardware model |
+| `status` | enum | pending / active / suspended / decommissioned |
+| `require_geofence` | boolean | Enforce GPS check |
+| `geofence_latitude` | decimal nullable | |
+| `geofence_longitude` | decimal nullable | |
+| `geofence_radius_meters` | int default 100 | |
+| `allowed_clock_methods` | json | ["face","pin"] |
+| `config_version` | int default 1 | Incremented on config change |
+| `last_seen_at` | timestamp nullable | Heartbeat |
+| `app_version` | string nullable | Last reported version |
+| `battery_pct` | int nullable | Last reported battery |
+| `storage_free_mb` | int nullable | Last reported storage |
+| `created_at`, `updated_at` | timestamp | |
+
+### Heartbeat Endpoint
+
+```
+POST /api/kiosk/heartbeat
+Authorization: Bearer {token}
+Body: {
+  "device_id": "android-uuid",
+  "battery_pct": 85,
+  "storage_free_mb": 2048,
+  "app_version": "1.0.0",
+  "last_event_at": "2026-12-03T08:45:00Z"
+}
+Response: {
+  "status": "active",                    // or "suspended" → device locks
+  "config_version": 3,                   // client checks against local
+  "require_geofence": false,
+  "allowed_clock_methods": ["face", "pin"],
+  "force_sync": true                      // trigger immediate employee re-download
+}
+```
+
+### Remote Actions
+
+| Action | How it works |
+|--------|-------------|
+| **Suspend device** | Set `status = 'suspended'` in DB. Next heartbeat returns `status: suspended` → device shows "This kiosk has been suspended" and locks. |
+| **Reactivate device** | Set `status = 'active'`. Next heartbeat re-enables. |
+| **Toggle geofence** | Set `require_geofence` + coordinates. Device enforces on next clock-in. |
+| **Change clock methods** | Update `allowed_clock_methods`. Device switches UI on next heartbeat. |
+| **Force employee sync** | Set `force_sync = true`. Device re-downloads employees immediately. |
+| **Decommission** | Set `status = 'decommissioned'`. Activation code is invalidated. Device returns to activation screen. |
+
+### System Module UI
+
+A "Devices" page in the WidelyHR System Module showing:
+- Table: client, device name, status badge, last seen, battery
+- Actions per device: Suspend, Reactivate, Decommission, Edit Config
+- "Generate Activation Code" button → modal with code + copy button
+
+---
+
+## 14. Personal Phone App — Policies
+
+### Philosophy
+
+The personal phone app does NOT have device-level controls (the device belongs to the employee). Instead, it enforces **company policies** delivered via API.
+
+### `GET /api/clock-app/config` Endpoint
+
+```
+GET /api/clock-app/config
+Authorization: Bearer {employee_token}
+Response: {
+  "gps_required": true,
+  "geofence_enabled": true,
+  "geofence_radius_meters": 100,
+  "allowed_clock_methods": ["face", "pin"],
+  "clock_window_minutes": 30,
+  "min_app_version": "1.2.0",
+  "break_tracking_enabled": false,
+  "photo_capture_enabled": false,
+  "session_timeout_hours": 12
+}
+```
+
+### Policy Controls (Per Company)
+
+| Policy | Type | Default | Description |
+|--------|------|---------|-------------|
+| `gps_required` | boolean | true | Must GPS be on for clock-in? |
+| `geofence_enabled` | boolean | false | Enforce location radius? |
+| `geofence_radius_meters` | int | 100 | How strict |
+| `allowed_clock_methods` | json | ["face","pin"] | Which methods can employees use? |
+| `clock_window_minutes` | int | 30 | Only allow clock-in ± N minutes of scheduled shift |
+| `min_app_version` | string | "1.0.0" | Force update if below this |
+| `break_tracking_enabled` | boolean | false | Show break start/end buttons? |
+| `photo_capture_enabled` | boolean | false | Take selfie on clock-in (anti-buddy-punching)? |
+| `session_timeout_hours` | int | 12 | Auto-logout after N hours |
+
+### What's NOT Controlled
+
+- ❌ Remote wipe (personal device)
+- ❌ GPS tracking when not clocking in
+- ❌ App usage monitoring
+- ❌ Device lock/unlock
+
+---
+
 ## AI Agent Build Instructions
 
 When prompting an AI agent to build this app, provide this spec and say:
