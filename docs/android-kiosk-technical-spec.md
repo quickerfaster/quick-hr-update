@@ -141,6 +141,99 @@ dependencies {
 
 ---
 
+## 1a. Authentication Architecture
+
+### Principle: No Credentials on Device
+
+The kiosk is a shared device. **No password hashes, no BCrypt, no default credentials** are stored locally. Authentication uses a server-issued Bearer token.
+
+### Initial Setup Flow
+
+```
+1. Admin opens the app for the first time
+2. App shows "Setup" screen with fields:
+   - Server URL (pre-filled: https://kiosk.widelyhr.com)
+   - Admin Email
+   - Admin Password
+3. App sends POST /api/auth/login with email + password
+4. Server validates → returns Bearer token + company_id + expiry
+5. Token stored in EncryptedSharedPreferences (androidx.security.crypto)
+6. Admin sets a 4-6 digit device PIN (for future admin access)
+7. App downloads employees for this company (GET /api/kiosk/employees)
+8. App enters kiosk mode (face recognition clock-in screen)
+```
+
+### Daily Kiosk Operation (No Login)
+
+```
+1. Device boots → app auto-starts (launcher activity or device policy)
+2. App checks: Bearer token exists? → Yes → enter kiosk mode immediately
+3. No login screen. Camera preview + face recognition is the default state.
+4. Employees walk up → face recognized → clocked in/out → 3-second confirmation
+5. Admin access: long-press settings gear → enter device PIN → Settings screen
+```
+
+### Admin Access Flow
+
+```
+1. Long-press settings gear icon (or tap 5 times)
+2. Enter the 4-6 digit device PIN
+3. On success → Settings screen (server URL, sync, enrollment, logout)
+4. All admin API calls use the stored Bearer token
+5. "Logout" clears the token + PIN → returns to setup screen
+```
+
+### Token Refresh
+
+```kotlin
+// OkHttp Authenticator for automatic token refresh
+class TokenAuthenticator(
+    private val settingsRepository: SettingsRepository,
+    private val authApi: AuthApiService
+) : Authenticator {
+    override fun authenticate(route: Route?, response: Response): Request? {
+        if (responseCount(response) >= 2) return null  // Already retried
+
+        val newToken = runBlocking {
+            val email = settingsRepository.adminEmail
+            val password = settingsRepository.adminPassword  // Only stored for refresh
+            val result = authApi.login(email, password)
+            if (result.isSuccessful) {
+                val token = result.body()?.token
+                settingsRepository.saveToken(token!!)
+                token
+            } else null
+        } ?: return null
+
+        return response.request.newBuilder()
+            .header("Authorization", "Bearer $newToken")
+            .build()
+    }
+}
+```
+
+### What's NOT Stored on Device
+
+| Data | Stored? | Reason |
+|------|:---:|--------|
+| Bearer token | ✅ Yes | EncryptedSharedPreferences |
+| Device PIN | ✅ Yes | EncryptedSharedPreferences (hashed) |
+| Admin email | ✅ Yes | For token refresh only |
+| Admin password | ⚠️ Encrypted only | For token refresh (auto-refresh) or ❌ not stored (re-login) |
+| Employee passwords | ❌ No | Never synced — server authenticates, device doesn't |
+| BCrypt hashes | ❌ No | No local password verification |
+| Default credentials | ❌ No | No `admin`/`admin123` backdoor |
+
+### Recommendation: Don't Store Admin Password
+
+Even encrypted, storing the admin password for token refresh is risky on a shared device. Better approach:
+
+- Token expires → Admin must re-enter password (PIN-protected settings screen)
+- This means the admin visits the device periodically (e.g., monthly) to refresh
+- Acceptable trade-off for a kiosk that runs 24/7
+
+---
+
 ## 2. Data Models — Room Entities
 
 ### Employee
@@ -227,15 +320,53 @@ data class ClockEvent(
 
 ```kotlin
 data class AppSettings(
+    // Auth
     val baseUrl: String = "https://kiosk.widelyhr.com",
-    val authToken: String = "",              // QuickHR Bearer token
+    val authToken: String = "",              // Bearer token (EncryptedSharedPreferences)
+    val authTokenExpiry: Long = 0,           // Token expiry timestamp
+    val companyId: String = "",              // Company scope for API calls
+    val devicePinHash: String = "",          // Hashed PIN for admin access
+    val adminEmail: String = "",             // For token refresh
+
+    // Kiosk
     val kioskMode: Boolean = true,           // Screen pinning enabled
-    val syncIntervalMinutes: Int = 15,       // WorkManager sync interval
-    val faceMatchThreshold: Float = 0.65f,   // Cosine similarity threshold
+    val isSetupComplete: Boolean = false,    // Initial setup done?
+
+    // Sync
+    val syncIntervalMinutes: Int = 15,
+    val lastEmployeeSync: Long = 0,
+
+    // Face
+    val faceMatchThreshold: Float = 0.65f,
     val autoClockOutEnabled: Boolean = false,
-    val lastEmployeeSync: Long = 0,          // Timestamp of last employee download
-    val faceEnrollmentGracePeriodMinutes: Int = 30  // Auto-re-enroll after clock-in
+    val faceEnrollmentGracePeriodMinutes: Int = 30
 )
+```
+
+> **Note**: `authToken` and `devicePinHash` use `EncryptedSharedPreferences` from `androidx.security.crypto`. Other settings use regular DataStore. The admin password is **never stored** — token refresh requires re-entering the password.
+
+### Auth Endpoints
+
+#### Login (Initial Setup)
+
+```
+POST /api/auth/login
+Content-Type: application/json
+Body: { "email": "admin@company.com", "password": "..." }
+Response: {
+  "token": "bearer-token-here",
+  "expires_at": "2026-12-10T00:00:00Z",
+  "company_id": "uuid-456",
+  "company_name": "Acme Corp"
+}
+```
+
+#### Download Employees (for this company)
+
+```
+GET /api/kiosk/employees
+Authorization: Bearer {token}
+Response: { "employees": [ ... ] }
 ```
 
 ---
