@@ -1312,6 +1312,40 @@ POST /api/admin/kiosk/generate-code    → generates activation code for this co
 
 The System Module (`/system/devices`) has full CRUD across all clients.
 
+### Admin Module Implementation (Build Later)
+
+When building the Admin Module device management, create:
+
+**Data Config**: `app/Modules/Attendance/Data/kiosk_device_admin.php`
+- Same as `kiosk_device.php` but with `company_id` hidden (auto-scoped to admin's company)
+- Add `suspend` and `reactivate` as custom row actions
+
+**View**: `app/Modules/Admin/Resources/views/admin/devices.blade.php`
+```blade
+<x-qf::navigation-layout configKey="attendance.kiosk_device_admin" context="Communication" moduleName="admin" :overrides=[]>
+    <livewire:qf.data-table configKey="attendance.kiosk_device_admin" />
+</x-qf::navigation-layout>
+```
+
+**Route**: In `src/Core/Admin/Routes/web.php`
+```php
+Route::get('/admin/devices', fn () => view('qf-core::admin.devices'))->name('admin.devices');
+```
+
+**Navigation**: In `src/Core/Admin/Config/navigation.php`, add to "Communication" context:
+```php
+['key' => 'kiosk_device', 'label' => 'Kiosk Devices', 'icon' => 'fas fa-tablet-alt',
+ 'route' => '/admin/devices', 'permission' => 'view_kiosk_device', 'order' => 4]
+```
+
+**API Endpoints** (in `KioskController`):
+```php
+GET  /api/admin/kiosk/devices              → scoped to auth user's company
+POST /api/admin/kiosk/devices/{id}/suspend
+POST /api/admin/kiosk/devices/{id}/reactivate
+POST /api/admin/kiosk/generate-code         → generates code for auth user's company
+```
+
 ### Multi-Company/Location Support
 
 A client with multiple companies can:
