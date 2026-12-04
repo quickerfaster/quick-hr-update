@@ -1327,6 +1327,151 @@ The `kiosk_devices` table includes `location_id` (nullable) for location-scoped 
 
 ---
 
+## 17. Competitive Features (Exceeding Competitors)
+
+### 17.1 PIN Fallback
+
+If face recognition fails (poor lighting, camera issue, face not enrolled), the employee can enter their employee number + a 4-digit PIN.
+
+```
+Face scan fails → "Face not recognized" (2 seconds)
+→ Screen shows: "Enter Employee Number" + PIN pad
+→ Employee enters: EMP-001 + 1234
+→ Server validates PIN (POST /api/kiosk/pin-verify)
+→ Clock event recorded with method = "pin"
+```
+
+**PIN Management**:
+- PIN is set during enrollment (admin sets initial PIN, employee can change via web dashboard)
+- PIN is hashed server-side (never stored on device)
+- PIN verification is server-side (requires connectivity — PIN is online-only fallback)
+
+### 17.2 Voice Feedback
+
+Audio confirmation for accessibility and user confidence.
+
+| Event | Voice Clip |
+|-------|-----------|
+| Face recognized | "Welcome, [Name]" |
+| Clocked in | "Clocked in at [time]" |
+| Clocked out | "Clocked out at [time]. Have a great day." |
+| Already clocked in | "You're already clocked in" |
+| Face not recognized | "Face not recognized. Please try again or use your PIN." |
+| Geofence violation | "You are outside the office area" |
+
+**Implementation**:
+- Use Android `TextToSpeech` (no audio files needed — generates speech from text)
+- Supports any language the device TTS engine supports
+- Volume adjustable in Settings
+- Can be disabled (mute toggle in Settings)
+
+### 17.3 Multi-Language Support
+
+All UI text must be translatable. Minimum supported languages for Nigerian market:
+
+| Language | Android Locale | Priority |
+|----------|---------------|:---:|
+| English | `en` | 🔴 Default |
+| Hausa | `ha` | 🔴 |
+| Yoruba | `yo` | 🟡 |
+| Igbo | `ig` | 🟡 |
+| French | `fr` | 🟢 (for Francophone Africa) |
+
+**Implementation**:
+- All strings in `res/values/strings.xml` (English default)
+- Translations in `res/values-ha/strings.xml`, `res/values-yo/strings.xml`, etc.
+- Language auto-detected from device locale, with manual override in Settings
+- Voice feedback uses device TTS in the selected language
+
+### 17.4 Break Tracking
+
+When an employee is clocked in, the kiosk shows break options:
+
+```
+┌─────────────────────────────────┐
+│  🟢 Clocked In — John Doe      │
+│  Since 8:00 AM (2h 15m)       │
+│                                 │
+│  [ ☕ Start Break ]            │
+│  [ 🔴 Clock Out ]              │
+└─────────────────────────────────┘
+```
+
+**Break Types** (configurable per company):
+- Lunch Break (default: 30 min unpaid)
+- Tea Break (default: 15 min paid)
+- Custom break types
+
+**Break Flow**:
+1. Employee taps "Start Break" → selects break type → break starts
+2. Kiosk shows "On Break — John Doe — 12 min"
+3. Employee taps "End Break" → break ends
+4. Break events stored as `clock_events` with `event_type = "break_start"` / `"break_end"`
+
+### 17.5 Schedule Awareness
+
+If the server provides schedule data, the kiosk shows schedule context:
+
+```
+┌─────────────────────────────────┐
+│  🕐 Mon, Dec 3 — 8:45 AM      │
+│                                 │
+│  Your shift: 8:00 AM – 5:00 PM │
+│  ⚠️ You are 45 minutes late    │
+│                                 │
+│  [ 🟢 Clock In ]               │
+└─────────────────────────────────┘
+```
+
+**Schedule Data** (from `GET /api/kiosk/employees`):
+```json
+{
+  "employee": {
+    "today_schedule": {
+      "start_time": "08:00",
+      "end_time": "17:00",
+      "is_working_day": true
+    }
+  }
+}
+```
+
+**Lateness Indicators**:
+- On-time (within grace period): 🟢 "On time"
+- Late (within 30 min): 🟡 "15 minutes late"
+- Very late (30+ min): 🔴 "45 minutes late"
+- Not scheduled today: ⚪ "Not scheduled today — clock in anyway?"
+
+### 17.6 Anti-Buddy-Punching (Photo Capture)
+
+Optional photo capture on clock-in to prevent employees clocking in for each other.
+
+```
+Face recognized → "Welcome, John"
+→ Camera captures a snapshot (no video, single frame)
+→ Photo stored alongside clock event (server-side only, not on device)
+→ Confirmation shown as usual
+```
+
+**Configuration** (per company, in kiosk device settings):
+- `photo_capture_enabled`: true/false
+- Photos stored server-side for 30 days, then auto-purged
+- Photos viewable in attendance audit log (admin only)
+- Privacy notice displayed on kiosk: "Photo captured for attendance verification"
+
+### 17.7 Accessibility
+
+| Feature | Implementation |
+|---------|---------------|
+| **Large text mode** | Toggle in Settings. Scales all text by 1.5x. |
+| **High contrast mode** | Toggle in Settings. Switches to black/yellow theme. |
+| **Screen reader** | All UI elements have `contentDescription` for TalkBack. |
+| **Voice guidance** | TTS announces each screen (can be enabled in Settings). |
+| **Touch target size** | All buttons minimum 48dp × 48dp (Android accessibility guideline). |
+| **Reduce motion** | Disable animations for users with motion sensitivity. |
+
+---
+
 ## AI Agent Build Instructions
 
 When prompting an AI agent to build this app, provide this spec and say:
