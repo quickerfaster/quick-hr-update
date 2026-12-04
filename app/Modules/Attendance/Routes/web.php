@@ -20,6 +20,9 @@ Route::middleware([
 });
 
 // Kiosk API routes (token validated in controller via api_token)
+Route::get('/api/kiosk/check-activation', [KioskController::class, 'checkActivation'])
+    ->name('kiosk.check-activation');
+
 Route::post('/api/kiosk/activate', [KioskController::class, 'activate'])
     ->name('kiosk.activate');
 

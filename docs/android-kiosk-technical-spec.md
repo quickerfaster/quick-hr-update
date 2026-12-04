@@ -1068,21 +1068,83 @@ with open('mobilefacenet_quantized.tflite', 'wb') as f:
 
 ### Overview
 
-Instead of admin email/password, the kiosk uses an **activation code** generated from the WidelyHR web dashboard. This is how Square, Shopify, and every POS system provisions hardware.
+Two activation methods depending on device type:
 
-### Activation Flow
+| Method | Device Type | How |
+|--------|------------|-----|
+| **Short Code** (primary) | Wall-mounted kiosk (front camera only) | Kiosk shows 6-char code → admin enters on web dashboard |
+| **QR Code** (secondary) | Tablet kiosk (rear camera) or phone app | Admin generates QR → device scans it |
+
+### Method A: Short Code Activation (Wall Kiosk)
+
+This is the same pattern used by YouTube TV, Netflix, and Spotify Connect.
 
 ```
-1. WidelyHR admin: System Module → Devices → "Add Device" → generates activation code
-2. Code is shared with client admin (email, SMS, or shown on dashboard)
-3. Kiosk app first launch → "Welcome" screen:
-   a. Enter Server URL (or select from dropdown)
-   b. Enter Activation Code (XXXX-XXXX-XXXX)
-4. App calls POST /api/kiosk/activate → server validates:
-   - Code is valid and unused
-   - Code belongs to the matching server URL's company
-5. Server returns: Bearer token, company_id, company_name, kiosk_config
-6. Device stores token → downloads employees → enters kiosk mode
+1. Kiosk first launch → "Activate this device" screen shows:
+   ┌─────────────────────────────────┐
+   │  Activate this device           │
+   │                                 │
+   │  Go to: widelyhr.com/activate  │
+   │  Enter code:  A3F-K9M          │
+   │                                 │
+   │  [ Refresh Code ]              │
+   └─────────────────────────────────┘
+
+2. Admin (on any device):
+   a. Opens widelyhr.com/activate (or System Module → Devices → Activate)
+   b. Enters the 6-character code shown on the kiosk
+   c. Selects the company from a dropdown
+   d. Clicks "Activate"
+
+3. Kiosk polls GET /api/kiosk/check-activation?code=A3F-K9M every 5 seconds
+4. Server returns: { activated: true, token: "...", company: "Acme Corp" }
+5. Kiosk auto-advances → downloads employees → enters kiosk mode
+```
+
+**Short code rules**:
+- 6 characters, alphanumeric (A-Z, 0-9), displayed as `A3F-K9M`
+- Valid for 10 minutes, then auto-refreshes
+- One-time use — consumed on activation
+- Case-insensitive
+
+### Method B: QR Code Activation (Tablet Kiosk / Phone App)
+
+```
+1. WidelyHR admin: System Module → Devices → "Generate QR Code"
+   QR contains: widelyhr://setup?url=agriwatts.widelyhr.com&code=ABCD-1234-EFGH
+
+2. Device first launch → "Scan QR Code" button
+   → Camera opens → scans QR → URL + code auto-filled → Done
+```
+
+**QR code format**: `widelyhr://setup?url={server_url}&code={activation_code}`
+
+### Activation Screen Design
+
+```
+┌─────────────────────────────────┐
+│  Welcome to WidelyHR Kiosk     │
+│                                 │
+│  Choose setup method:          │
+│                                 │
+│  ┌───────────────────────────┐ │
+│  │ 📱 Scan QR Code           │ │
+│  │ (Hold QR code to camera)  │ │
+│  └───────────────────────────┘ │
+│                                 │
+│  ┌───────────────────────────┐ │
+│  │ 🔢 Enter Code Manually    │ │
+│  │ (Type activation code)    │ │
+│  └───────────────────────────┘ │
+│                                 │
+│  ─── OR ───                    │
+│                                 │
+│  This device's code:           │
+│  ┌───────────────────────────┐ │
+│  │     A 3 F - K 9 M         │ │
+│  │  Go to widelyhr.com/...   │ │
+│  └───────────────────────────┘ │
+└─────────────────────────────────┘
 ```
 
 ### API Endpoint

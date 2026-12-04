@@ -52,9 +52,9 @@ class KioskController extends Controller
             'last_seen_at'         => now(),
         ]);
 
-        // Generate a simple API token
+        // Generate a simple API token (stored as-is for short code activation)
         $token = Str::random(60);
-        $device->update(['api_token' => hash('sha256', $token)]);
+        $device->update(['api_token' => $token]);
 
         return response()->json([
             'success'      => true,
@@ -192,11 +192,50 @@ class KioskController extends Controller
     /**
      * Resolve the kiosk device from the Bearer token.
      */
+    /**
+     * Check if a short activation code has been activated.
+     * Polled by the kiosk every 5 seconds during setup.
+     *
+     * GET /api/kiosk/check-activation?code=A3F-K9M
+     */
+    public function checkActivation(Request $request)
+    {
+        $code = strtoupper(str_replace('-', '', $request->query('code', '')));
+
+        if (strlen($code) !== 6) {
+            return response()->json(['activated' => false, 'message' => 'Invalid code format.'], 400);
+        }
+
+        $device = KioskDevice::where('activation_code', $code)->first();
+
+        if (!$device) {
+            return response()->json(['activated' => false, 'message' => 'Code not found.']);
+        }
+
+        if ($device->activation_code_used && $device->api_token) {
+            return response()->json([
+                'activated'    => true,
+                'token'        => $device->api_token, // Note: this is the hashed token — see note below
+                'company_id'   => $device->company_id,
+                'company_name' => optional(\App\Modules\Hr\Models\Company::find($device->company_id))->name,
+                'config'       => [
+                    'sync_interval_minutes'  => 15,
+                    'face_match_threshold'   => 0.65,
+                    'require_geofence'       => $device->require_geofence,
+                    'allowed_clock_methods'  => $device->allowed_clock_methods ?? ['face'],
+                    'kiosk_mode_enabled'     => true,
+                ],
+            ]);
+        }
+
+        return response()->json(['activated' => false, 'message' => 'Waiting for activation...']);
+    }
+
     protected function getDeviceFromToken(Request $request): ?KioskDevice
     {
         $token = $request->bearerToken();
         if (!$token) return null;
 
-        return KioskDevice::where('api_token', hash('sha256', $token))->first();
+        return KioskDevice::where('api_token', $token)->first();
     }
 }

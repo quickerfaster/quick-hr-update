@@ -103,15 +103,26 @@ dependencies {
 
 ```
 1. App opens → Login screen
-2. Employee enters:
-   - Server URL (e.g., https://agriwatts.widelyhr.com)
-   - Employee Number
-   - Password (QuickHR web password)
-3. App calls POST /api/auth/login → server returns Bearer token + employee info
-4. Token stored in EncryptedSharedPreferences
-5. Employee sets up biometric unlock (fingerprint/face)
-6. App enters main clock screen
+2. Employee can set up in two ways:
+
+   Option A: Scan QR Code (recommended)
+   - Admin provides QR code (from System Module or email)
+   - Employee taps "Scan QR Code" → camera opens
+   - QR contains: widelyhr://setup?url=agriwatts.widelyhr.com
+   - Server URL auto-filled → skip to step 3
+
+   Option B: Manual Entry
+   - Employee enters Server URL (e.g., agriwatts.widelyhr.com)
+   - App remembers URL for future launches (DataStore)
+
+3. Employee enters Employee Number + Password (QuickHR web password)
+4. App calls POST /api/auth/login → server returns Bearer token + employee info
+5. Token stored in EncryptedSharedPreferences
+6. Employee sets up biometric unlock (fingerprint/face)
+7. App enters main clock screen
 ```
+
+> **Note**: The Server URL is stored after first successful login. The employee never types it again unless they go to Settings → Change Server. The QR code approach eliminates typing entirely.
 
 ### Subsequent Launches
 
