@@ -94,6 +94,7 @@ dependencies {
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
 
@@ -105,12 +106,24 @@ dependencies {
         <activity android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="portrait"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Auto-start on boot -->
+        <receiver android:name=".receivers.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <service android:name=".sync.SyncWorker"
             android:exported="false"
@@ -147,21 +160,27 @@ dependencies {
 
 The kiosk is a shared device. **No password hashes, no BCrypt, no default credentials** are stored locally. Authentication uses a server-issued Bearer token.
 
-### Initial Setup Flow
+### Initial Setup Flow (Activation Code)
 
 ```
-1. Admin opens the app for the first time
-2. App shows "Setup" screen with fields:
-   - Server URL (pre-filled: https://kiosk.widelyhr.com)
-   - Admin Email
-   - Admin Password
-3. App sends POST /api/auth/login with email + password
-4. Server validates → returns Bearer token + company_id + expiry
-5. Token stored in EncryptedSharedPreferences (androidx.security.crypto)
-6. Admin sets a 4-6 digit device PIN (for future admin access)
-7. App downloads employees for this company (GET /api/kiosk/employees)
-8. App enters kiosk mode (face recognition clock-in screen)
+1. WidelyHR admin generates activation code in System Module → Devices
+2. Code is shared with client admin (email, SMS, or dashboard)
+3. Client admin opens the kiosk app for the first time
+4. App shows "Setup" screen with fields:
+   - Server URL (e.g., https://agriwatts.widelyhr.com)
+   - Activation Code (XXXX-XXXX-XXXX)
+5. App calls POST /api/kiosk/activate with code + device info
+6. Server validates:
+   - Code is valid and unused
+   - Code belongs to the matching server URL's company
+7. Server returns: Bearer token, company_id, company_name, kiosk_config
+8. Token stored in EncryptedSharedPreferences
+9. Admin sets a 4-6 digit device PIN (for future admin access)
+10. App downloads employees (GET /api/kiosk/employees)
+11. App enters kiosk mode (face recognition clock-in screen)
 ```
+
+> **Note**: This replaces the earlier email/password approach. No admin credentials are ever entered on the device. The activation code is generated server-side and is one-time use.
 
 ### Daily Kiosk Operation (No Login)
 
@@ -940,6 +959,59 @@ fun exitKioskMode() {
 
 ---
 
+## 9a. Kiosk Auto-Start on Boot
+
+### Boot Receiver
+
+```kotlin
+// src/main/java/com/widelyhr/kiosk/receivers/BootReceiver.kt
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(launchIntent)
+        }
+    }
+}
+```
+
+### Immersive Mode (Full Screen)
+
+```kotlin
+// In MainActivity.onCreate()
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+
+    // Hide status bar and navigation bar for true full screen
+    window.decorView.systemUiVisibility = (
+        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        or View.SYSTEM_UI_FLAG_FULLSCREEN
+    )
+
+    if (settings.kioskMode) {
+        startLockTask()  // Screen pinning
+    }
+}
+```
+
+### Device Policy (Optional — for dedicated kiosk devices)
+
+For production kiosks, consider using Android's **Device Policy Manager** or a third-party kiosk app (like `Fully Kiosk Browser`) to:
+- Set the app as the default launcher (replaces Android home screen)
+- Prevent access to settings, notifications, and other apps
+- Auto-restart the app if it crashes
+- Schedule device reboots
+
+The `CATEGORY_HOME` intent filter in the manifest allows the app to be set as the default launcher.
+
+---
+
 ## 10. QuickHR API — Backend Changes Needed
 
 These endpoints need to be added to the QuickHR backend:
@@ -1062,6 +1134,7 @@ $code = substr($code, 0, 4) . '-' . substr($code, 4, 4) . '-' . substr($code, 8,
 | `activation_code` | string(20) unique | One-time use code |
 | `activation_code_used` | boolean | Prevents reuse |
 | `company_id` | bigint FK | Which client |
+| `location_id` | bigint FK nullable | Specific location within client (for multi-location clients) |
 | `device_id` | string nullable | Android device UUID (set on activation) |
 | `device_name` | string | Human-readable name |
 | `device_model` | string | Hardware model |
@@ -1163,6 +1236,94 @@ Response: {
 - ❌ GPS tracking when not clocking in
 - ❌ App usage monitoring
 - ❌ Device lock/unlock
+
+---
+
+## 15. Compliance & Security
+
+### Data Protection
+
+| Principle | Implementation |
+|-----------|---------------|
+| **No PII on device** | Employee names, numbers, and face embeddings only. No addresses, phone numbers, emails, or government IDs. |
+| **Encryption at rest** | Room DB encrypted via `SQLCipher` or Android `EncryptedFile`. Face embeddings stored as blobs. |
+| **Encryption in transit** | All API calls use HTTPS with certificate pinning (see `network_security_config.xml`). |
+| **Token security** | Bearer token in `EncryptedSharedPreferences`. Auto-expiry with refresh flow. |
+| **Data retention** | Clock events older than 30 days auto-purged from device. Server retains per company policy. |
+| **Remote wipe** | Decommissioning a device via System Module triggers a `wipe` command on next heartbeat — clears all local data. |
+
+### Audit Logging
+
+| Event | Logged |
+|-------|:---:|
+| Device activation | ✅ Timestamp, activation code, device ID |
+| Admin PIN entry (success/failure) | ✅ Timestamp, result |
+| Employee enrollment (face capture) | ✅ Timestamp, employee ID, admin ID |
+| Settings change | ✅ Old value, new value, admin ID |
+| Clock event sync (batch) | ✅ Count, timestamps |
+| Failed sync attempts | ✅ Error message, retry count |
+
+### Privacy
+
+- **No continuous GPS tracking** — location captured only at clock-in/out moment
+- **No camera recording** — camera used for face detection only, no video stored
+- **Employee consent** — enrollment requires employee to look at camera (implied consent)
+- **Data export** — employees can request their clock data via the web dashboard
+
+### Device Hardening
+
+- **Screen pinning** (`startLockTask`) — prevents access to other apps
+- **USB debugging disabled** in production builds
+- **APK signed** with production keystore
+- **`allowBackup="false"`** — prevents ADB backup extraction
+- **No WebView** — no browser-based attack surface
+
+---
+
+## 16. Admin Module Access for Company Admins
+
+### Problem
+
+The System Module (`/system/*`) is restricted to `super_admin` (WidelyHR employees). Company admins need to manage their own kiosk devices without accessing the platform control plane.
+
+### Solution
+
+Add a **"Devices" page** to the Admin Module (`/admin/devices`) accessible to `company_admin` and `admin` roles:
+
+| Feature | Who |
+|---------|-----|
+| View company's kiosk devices (status, last seen, battery) | Company admin |
+| Generate activation codes | Company admin |
+| Suspend/reactivate a device | Company admin |
+| Configure device policies (geofence, clock methods) | Company admin |
+| View device audit log | Company admin |
+| Manage ALL clients' devices | super_admin only (System Module) |
+
+### Implementation
+
+The `kiosk_devices` table lives in the **platform DB**. Company admins access it via a scoped API:
+
+```
+GET /api/admin/kiosk/devices          → returns only this company's devices
+POST /api/admin/kiosk/devices/{id}/suspend
+POST /api/admin/kiosk/devices/{id}/reactivate
+POST /api/admin/kiosk/generate-code    → generates activation code for this company
+```
+
+The System Module (`/system/devices`) has full CRUD across all clients.
+
+### Multi-Company/Location Support
+
+A client with multiple companies can:
+
+| Scenario | How |
+|----------|-----|
+| **One kiosk per company** | Device linked to `company_id`. Downloads only that company's employees. |
+| **One kiosk for all companies** | Device linked to client (tenant DB). Downloads all employees. `company_id` sent with each clock event. |
+| **Location-specific kiosk** | Device has `location_id`. Geofence per location. Clock events tagged with location. |
+| **Employee works at 2 companies** | Employee appears in both companies' downloads. Clock event includes `company_id`. |
+
+The `kiosk_devices` table includes `location_id` (nullable) for location-scoped devices.
 
 ---
 
