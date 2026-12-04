@@ -2,6 +2,8 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Modules\Attendance\Http\Controllers\ClockEventController;
+use App\Modules\Attendance\Http\Controllers\KioskController;
+use App\Modules\Attendance\Http\Controllers\ClockAppController;
 
 Route::middleware([
     'web',
@@ -9,9 +11,6 @@ Route::middleware([
 ])->group(function () {
 
     // Clock Event API routes (for Android sync)
-    // These require authentication — the Android app must send a valid
-    // session cookie or API token. Without auth, anyone could inject
-    // fake clock events.
     Route::post('/api/clock-events', [ClockEventController::class, 'store'])
         ->name('clock-events.store');
 
@@ -19,6 +18,23 @@ Route::middleware([
         ->name('clock-events.store-batch');
 
 });
+
+// Kiosk API routes (token validated in controller via api_token)
+Route::post('/api/kiosk/activate', [KioskController::class, 'activate'])
+    ->name('kiosk.activate');
+
+Route::get('/api/kiosk/employees', [KioskController::class, 'employees'])
+    ->name('kiosk.employees');
+
+Route::post('/api/kiosk/heartbeat', [KioskController::class, 'heartbeat'])
+    ->name('kiosk.heartbeat');
+
+Route::post('/api/kiosk/pin-verify', [KioskController::class, 'pinVerify'])
+    ->name('kiosk.pin-verify');
+
+// Clock App API routes
+Route::get('/api/clock-app/config', [ClockAppController::class, 'config'])
+    ->name('clock-app.config');
 
 Route::middleware(['web', 'auth'])->group(function () {
 
