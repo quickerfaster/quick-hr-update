@@ -1472,6 +1472,70 @@ Face recognized → "Welcome, John"
 
 ---
 
+## 18. Pre-Development Checklist
+
+### 🔴 Blockers — Must Complete Before AI Can Build
+
+| # | Blocker | Detail |
+|---|---------|--------|
+| 1 | **API endpoints don't exist** | `POST /api/kiosk/activate`, `POST /api/kiosk/heartbeat`, `GET /api/kiosk/employees`, `POST /api/kiosk/pin-verify`, `GET /api/clock-app/config` — none are built. The app will fail on first API call. |
+| 2 | **`kiosk_devices` table doesn't exist** | No migration, no model. Activation codes can't be generated or validated. |
+| 3 | **TFLite model not prepared** | The quantized `mobilefacenet_quantized.tflite` (3MB) needs to be created from the existing 9MB model. |
+| 4 | **No test server** | The app needs a running WidelyHR instance to test against. |
+
+### 🟡 Should Do Before Starting
+
+| # | Task | Why |
+|---|------|-----|
+| 5 | **Build backend endpoints first** | The app is a client — it needs a server. Build the 5 new endpoints + `kiosk_devices` migration before touching Android code. |
+| 6 | **Prepare TFLite model** | Run the quantization script on the existing `mobilefacenet.tflite`. Test accuracy on 5-10 sample faces. |
+| 7 | **Set up Android Studio** | VSCode is fine for editing but Android Studio is needed for emulator, Gradle builds, and debugging. |
+| 8 | **Decide: keep old app running?** | The existing StaffAttendance app is on the wall-mounted device. Don't uninstall it until the new app is tested. Develop side-by-side. |
+
+### 🟢 Nice to Have
+
+| # | Task |
+|---|------|
+| 9 | Create a Postman collection for all kiosk API endpoints |
+| 10 | Set up a test device (Android 8.1 tablet or emulator with API 26) |
+| 11 | Prepare test employee data with face photos for enrollment testing |
+
+### Recommended Build Order
+
+```
+Step 1: Backend (this session or next)
+  → kiosk_devices migration + model
+  → POST /api/kiosk/activate
+  → GET /api/kiosk/employees
+  → POST /api/kiosk/heartbeat
+  → POST /api/kiosk/pin-verify
+  → GET /api/clock-app/config
+
+Step 2: TFLite Model
+  → Quantize mobilefacenet → 3MB
+  → Test with 5-10 sample faces
+
+Step 3: Android App (AI agent)
+  → Follow spec § order: models → API → face pipeline → UI → sync → kiosk mode
+
+Step 4: Integration Testing
+  → Test on Android 8.1 tablet
+  → Test offline sync
+  → Test face recognition accuracy
+```
+
+### What the AI Agent CAN Build Now (Without Backend)
+
+The AI can build these parts without a live server:
+- Room database + entities
+- Retrofit API interfaces (will fail at runtime but compile)
+- Face recognition pipeline (CameraX + MLKit + TFLite)
+- UI screens (Compose)
+- WorkManager sync (will queue, fail, retry)
+- Kiosk mode
+
+---
+
 ## AI Agent Build Instructions
 
 When prompting an AI agent to build this app, provide this spec and say:
