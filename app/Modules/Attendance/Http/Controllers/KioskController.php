@@ -47,11 +47,11 @@ class KioskController extends Controller
                     'company_id'   => $device->company_id,
                     'company_name' => $device->company_id ? optional(\App\Modules\Hr\Models\Company::find($device->company_id))->name : null,
                     'config'       => [
-                        'sync_interval_minutes'  => 15,
-                        'face_match_threshold'   => 0.65,
+                        'sync_interval_minutes'  => $device->sync_interval_minutes ?? 15,
+                        'face_match_threshold'   => $device->face_match_threshold ?? 0.65,
                         'require_geofence'       => $device->require_geofence,
                         'allowed_clock_methods'  => is_string($device->allowed_clock_methods) ? json_decode($device->allowed_clock_methods, true) : ($device->allowed_clock_methods ?? ['face']),
-                        'kiosk_mode_enabled'     => true,
+                        'kiosk_mode_enabled'     => $device->kiosk_mode ?? true,
                         'is_multi_company'       => $device->is_multi_company,
                     ],
                 ]);
@@ -85,11 +85,11 @@ class KioskController extends Controller
             'company_id'   => $device->company_id,
             'company_name' => $device->company_id ? optional(\App\Modules\Hr\Models\Company::find($device->company_id))->name : null,
             'config'       => [
-                'sync_interval_minutes'  => 15,
-                'face_match_threshold'   => 0.65,
+                'sync_interval_minutes'  => $device->sync_interval_minutes ?? 15,
+                'face_match_threshold'   => $device->face_match_threshold ?? 0.65,
                 'require_geofence'       => $device->require_geofence,
                 'allowed_clock_methods'  => is_string($device->allowed_clock_methods) ? json_decode($device->allowed_clock_methods, true) : ($device->allowed_clock_methods ?? ['face']),
-                'kiosk_mode_enabled'     => true,
+                'kiosk_mode_enabled'     => $device->kiosk_mode ?? true,
                 'is_multi_company'       => $device->is_multi_company,
             ],
         ]);
@@ -297,11 +297,11 @@ class KioskController extends Controller
                 'company_id'   => $device->company_id,
                 'company_name' => optional(\App\Modules\Hr\Models\Company::find($device->company_id))->name,
                 'config'       => [
-                    'sync_interval_minutes'  => 15,
-                    'face_match_threshold'   => 0.65,
+                    'sync_interval_minutes'  => $device->sync_interval_minutes ?? 15,
+                    'face_match_threshold'   => $device->face_match_threshold ?? 0.65,
                     'require_geofence'       => $device->require_geofence,
                     'allowed_clock_methods'  => is_string($device->allowed_clock_methods) ? json_decode($device->allowed_clock_methods, true) : ($device->allowed_clock_methods ?? ['face']),
-                    'kiosk_mode_enabled'     => true,
+                    'kiosk_mode_enabled'     => $device->kiosk_mode ?? true,
                     'is_multi_company'       => $device->is_multi_company,
                 ],
             ]);
