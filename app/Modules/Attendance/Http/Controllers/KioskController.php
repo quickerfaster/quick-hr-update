@@ -34,10 +34,32 @@ class KioskController extends Controller
             ], 404);
         }
 
+        // Idempotency: if this same device already activated with this code,
+        // return the existing token instead of "already used".
+        // This handles the case where adb reverse drops the response but the
+        // server already processed the activation successfully.
         if ($device->activation_code_used) {
+            if ($device->device_id === $validated['device_id'] && $device->api_token) {
+                return response()->json([
+                    'success'      => true,
+                    'token'        => $device->api_token,
+                    'expires_at'   => now()->addYear()->toIso8601String(),
+                    'company_id'   => $device->company_id,
+                    'company_name' => $device->company_id ? optional(\App\Modules\Hr\Models\Company::find($device->company_id))->name : null,
+                    'config'       => [
+                        'sync_interval_minutes'  => 15,
+                        'face_match_threshold'   => 0.65,
+                        'require_geofence'       => $device->require_geofence,
+                        'allowed_clock_methods'  => is_string($device->allowed_clock_methods) ? json_decode($device->allowed_clock_methods, true) : ($device->allowed_clock_methods ?? ['face']),
+                        'kiosk_mode_enabled'     => true,
+                        'is_multi_company'       => $device->is_multi_company,
+                    ],
+                ]);
+            }
+
             return response()->json([
                 'success' => false,
-                'message' => 'This activation code has already been used.',
+                'message' => 'This activation code has already been used by a different device.',
             ], 400);
         }
 
@@ -66,8 +88,9 @@ class KioskController extends Controller
                 'sync_interval_minutes'  => 15,
                 'face_match_threshold'   => 0.65,
                 'require_geofence'       => $device->require_geofence,
-                'allowed_clock_methods'  => $device->allowed_clock_methods ?? ['face'],
+                'allowed_clock_methods'  => is_string($device->allowed_clock_methods) ? json_decode($device->allowed_clock_methods, true) : ($device->allowed_clock_methods ?? ['face']),
                 'kiosk_mode_enabled'     => true,
+                'is_multi_company'       => $device->is_multi_company,
             ],
         ]);
     }
@@ -85,9 +108,13 @@ class KioskController extends Controller
             return response()->json(['success' => false, 'message' => 'Device not authorized.'], 403);
         }
 
-        $employees = Employee::where('company_id', $device->company_id)
-            ->where('is_active', true)
-            ->get()
+        $query = Employee::query();
+
+        if (!$device->is_multi_company) {
+            $query->where('company_id', $device->company_id);
+        }
+
+        $employees = $query->get()
             ->map(fn ($e) => [
                 'id'                 => $e->id,
                 'employee_number'    => $e->employee_number,
@@ -96,8 +123,13 @@ class KioskController extends Controller
                 'display_name'       => $e->display_name ?? trim($e->first_name . ' ' . $e->last_name),
                 'department'         => $e->department?->name,
                 'profile_picture_url'=> $e->profile_picture_url,
-                'is_active'          => $e->is_active,
-                'pin'                => $e->kiosk_pin, // hashed PIN for PIN fallback
+                'is_active'          => true,
+                'location_lat'       => $e->employeePosition?->location?->latitude,
+                'location_lng'       => $e->employeePosition?->location?->longitude,
+                'location_radius'    => $e->employeePosition?->location?->geofence_radius ?? 100,
+                'pin'                => $e->kiosk_pin,
+                'company_id'         => $e->company_id,
+                'company_name'       => $e->company?->name,
             ]);
 
         return response()->json([
@@ -137,8 +169,16 @@ class KioskController extends Controller
         return response()->json([
             'status'                => $device->status,
             'config_version'        => $device->config_version,
-            'require_geofence'      => $device->require_geofence,
-            'allowed_clock_methods' => $device->allowed_clock_methods ?? ['face'],
+            'config' => [
+                'require_geofence'        => $device->require_geofence,
+                'geofence_latitude'       => $device->geofence_latitude,
+                'geofence_longitude'      => $device->geofence_longitude,
+                'geofence_radius_meters'  => $device->geofence_radius_meters ?? 100,
+                'allowed_clock_methods'   => $device->allowed_clock_methods ?? ['face'],
+                'face_match_threshold'    => $device->face_match_threshold ?? 0.65,
+                'sync_interval_minutes'   => $device->sync_interval_minutes ?? 15,
+                'kiosk_mode_enabled'      => $device->kiosk_mode ?? true,
+            ],
             'force_sync'            => false,
         ]);
     }
@@ -158,13 +198,16 @@ class KioskController extends Controller
 
         $validated = $request->validate([
             'employee_number' => 'required|string',
-            'pin'             => 'required|string|size:4',
+            'pin'             => 'required|string|min:4|max:6',
         ]);
 
-        $employee = Employee::where('company_id', $device->company_id)
-            ->where('employee_number', $validated['employee_number'])
-            ->where('is_active', true)
-            ->first();
+        $query = Employee::where('employee_number', $validated['employee_number']);
+
+        if (!$device->is_multi_company && $device->company_id) {
+            $query->where('company_id', $device->company_id);
+        }
+
+        $employee = $query->first();
 
         if (!$employee || !$employee->kiosk_pin) {
             return response()->json([
@@ -186,6 +229,41 @@ class KioskController extends Controller
             'employee_id'     => $employee->id,
             'employee_number' => $employee->employee_number,
             'display_name'    => $employee->display_name ?? $employee->first_name,
+        ]);
+    }
+
+    /**
+     * Set an employee's kiosk PIN (self-service during enrollment).
+     *
+     * POST /api/kiosk/set-pin
+     */
+    public function setPin(Request $request)
+    {
+        $device = $this->getDeviceFromToken($request);
+
+        if (!$device || !$device->isActive()) {
+            return response()->json(['success' => false, 'message' => 'Device not authorized.'], 403);
+        }
+
+        $validated = $request->validate([
+            'employee_number' => 'required|string',
+            'pin'             => 'required|string|min:4|max:6',
+        ]);
+
+        $employee = Employee::where('employee_number', $validated['employee_number'])->first();
+
+        if (!$employee) {
+            return response()->json(['success' => false, 'message' => 'Employee not found.'], 404);
+        }
+
+        $employee->update([
+            'kiosk_pin' => bcrypt($validated['pin']),
+        ]);
+
+        return response()->json([
+            'success'         => true,
+            'message'         => 'PIN set successfully.',
+            'employee_number' => $employee->employee_number,
         ]);
     }
 
@@ -222,8 +300,9 @@ class KioskController extends Controller
                     'sync_interval_minutes'  => 15,
                     'face_match_threshold'   => 0.65,
                     'require_geofence'       => $device->require_geofence,
-                    'allowed_clock_methods'  => $device->allowed_clock_methods ?? ['face'],
+                    'allowed_clock_methods'  => is_string($device->allowed_clock_methods) ? json_decode($device->allowed_clock_methods, true) : ($device->allowed_clock_methods ?? ['face']),
                     'kiosk_mode_enabled'     => true,
+                    'is_multi_company'       => $device->is_multi_company,
                 ],
             ]);
         }

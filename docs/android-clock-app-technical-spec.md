@@ -507,3 +507,97 @@ com.widelyhr.clock/
 When prompting an AI agent to build this app, provide this spec and say:
 
 > "Build the WidelyHR Clock Android app following this spec exactly. Use Kotlin, Jetpack Compose, Retrofit, Hilt, DataStore, and BiometricPrompt. Target API 29+. Implement in this order: (1) Retrofit API layer + auth, (2) Login screen + biometric setup, (3) Main clock screen with toggle button + GPS, (4) Today's timeline, (5) Settings screen, (6) Break tracking, (7) Company policy enforcement. Each step should compile and run before moving to the next."
+
+---
+
+## 11. Architecture Recommendation: Native Clock + WebView ESS
+
+### Assessment
+
+This spec defines a **dedicated clock-in/out app** — it excels at quick clock actions with biometric unlock and GPS. However, employees also need full self-service access to leave requests, payslips, attendance history, profile management, and documents.
+
+### Recommendation: Hybrid App (Native + WebView)
+
+```
+┌──────────────────────────────────────────┐
+│         WidelyHR Employee App            │
+│                                          │
+│  ┌────────────┐  ┌────────────────────┐  │
+│  │ Clock Tab  │  │   ESS Tab (WebView)│  │
+│  │ (Native)   │  │                    │  │
+│  │            │  │  ┌────────────────┐ │  │
+│  │ 🟢 Clock   │  │  │ hr-consuming-  │ │  │
+│  │    In/Out  │  │  │ app.test/hr/   │ │  │
+│  │            │  │  │ my-portal      │ │  │
+│  │ ☕ Break   │  │  │                │ │  │
+│  │            │  │  │ Full web ESS   │ │  │
+│  │ 📍 GPS     │  │  │ (leave, pays,  │ │  │
+│  │            │  │  │  attendance,   │ │  │
+│  │ 🔐 Bio     │  │  │  profile...)   │ │  │
+│  └────────────┘  │  └────────────────┘ │  │
+│                  └────────────────────┘  │
+└──────────────────────────────────────────┘
+```
+
+### Why This Approach
+
+| Feature | Native Clock | WebView ESS |
+|---------|-------------|-------------|
+| Clock in/out speed | Instant | Page load |
+| Offline support | Yes (with queue) | No |
+| Biometric unlock | Yes | No |
+| GPS accuracy | High precision | Browser only |
+| Leave requests | No | Full |
+| Payslips | No | Full |
+| Attendance history | No | Full |
+| Profile management | No | Full |
+| Dev effort | Medium | Low (wrap existing) |
+
+### Implementation Phases
+
+**Phase 1: Native Clock App (this spec)**
+- Login with QR code / manual entry
+- Biometric unlock (fingerprint/face)
+- Clock in/out with GPS + geofence
+- Break tracking (start/end)
+- Today's timeline
+- Settings (server URL, biometric, PIN, logout)
+- Delivers: Fast, reliable clock-in/out with offline queue
+
+**Phase 2: Add WebView ESS Tab**
+- Add bottom navigation with 2 tabs: Clock | ESS
+- ESS tab loads {baseUrl}/hr/my-portal in a WebView
+- Share auth token via JavaScript interface for auto-authentication
+- Handle back navigation within WebView
+- Delivers: Full self-service (leave, payslips, attendance, profile)
+
+**Phase 3: Native-ify Key ESS Features (Optional)**
+- Gradually replace WebView pages with native screens:
+  - Leave requests (apply, view status)
+  - Payslips (view, download)
+  - Attendance calendar
+- Delivers: Better UX for high-frequency actions
+
+### Industry Precedent
+
+This hybrid approach is used by SeamlessHR (native clock + WebView ESS), ZenHR (native dashboard + WebView modules), and BambooHR (native clock + WebView admin).
+
+### Token Sharing (WebView Auth)
+
+```kotlin
+// Pass auth token to WebView so user doesn't re-login
+webView.settings.javaScriptEnabled = true
+webView.addJavascriptInterface(object {
+    @JavascriptInterface
+    fun getAuthToken(): String = settingsRepository.getAuthToken()
+}, "WidelyHR")
+
+// Inject token into localStorage before page loads
+webView.webViewClient = object : WebViewClient() {
+    override fun onPageFinished(view: WebView, url: String) {
+        view.evaluateJavascript("""
+            localStorage.setItem('auth_token', '${token}');
+        """.trimIndent(), null)
+    }
+}
+```

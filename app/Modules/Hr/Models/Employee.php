@@ -45,7 +45,7 @@ class Employee extends Model implements Documentable, Invitable
 
 
     protected $fillable = [
-        'employee_number', 'first_name', 'last_name', 'email', 'phone', 'company_id', 'employee_group_id', 'hire_date', 'user_id', 'tag_ids'
+        'employee_number', 'first_name', 'last_name', 'email', 'phone', 'company_id', 'employee_group_id', 'hire_date', 'user_id', 'tag_ids', 'kiosk_pin'
     ];
 
     protected $guarded = [
@@ -54,8 +54,19 @@ class Employee extends Model implements Documentable, Invitable
 
     protected $casts = [
         'hire_date' => 'date',
-        'tag_ids' => 'array'
+        'tag_ids' => 'array',
     ];
+
+    /**
+     * Automatically hash the kiosk_pin when set.
+     */
+    public function setKioskPinAttribute($value): void
+    {
+        if ($value && !password_get_info($value)['algo']) {
+            $value = bcrypt($value);
+        }
+        $this->attributes['kiosk_pin'] = $value;
+    }
 
     protected $attributes = [
 
@@ -149,6 +160,27 @@ class Employee extends Model implements Documentable, Invitable
     public function getFullNameAttribute(): string
     {
         return trim($this->first_name . ' ' . $this->last_name);
+    }
+
+    /**
+     * Profile picture URL accessor — reads from the EmployeeProfile photo field.
+     * Returns a full URL suitable for the kiosk API.
+     */
+    public function getProfilePictureUrlAttribute(): ?string
+    {
+        $photo = $this->employeeProfile?->photo;
+
+        if (blank($photo)) {
+            return null;
+        }
+
+        // If it's already a full URL, return as-is
+        if (str_starts_with($photo, 'http://') || str_starts_with($photo, 'https://')) {
+            return $photo;
+        }
+
+        // Convert storage path to URL
+        return asset('storage/' . ltrim($photo, '/'));
     }
 
     public function employeePosition()

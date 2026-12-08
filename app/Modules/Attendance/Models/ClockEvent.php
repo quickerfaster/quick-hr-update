@@ -93,6 +93,27 @@ class ClockEvent extends Model
     }
 
     /**
+     * Timezone-aware timestamp accessor.
+     * Converts the stored UTC timestamp to the user's effective timezone
+     * for display in data tables, forms, and detail views.
+     */
+    public function getTimestampAttribute($value): ?\Carbon\Carbon
+    {
+        if (!$value) return null;
+
+        try {
+            $timezone = \App\Modules\Attendance\Services\UserTimezone::resolve(
+                $this->employee_id
+            );
+
+            return \Carbon\Carbon::parse($value, 'UTC')
+                ->setTimezone($timezone);
+        } catch (\Throwable) {
+            return \Carbon\Carbon::parse($value);
+        }
+    }
+
+    /**
      * Save the model to the database with validation.
      */
     public function save(array $options = [])

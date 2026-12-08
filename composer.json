@@ -11,11 +11,8 @@
 
     "repositories": [
         {
-            "type": "path",
-            "url": "/Users/mac/Projects/Libraries/ui-library",
-            "options": {
-                "symlink": true
-            }
+            "type": "vcs",
+            "url": "https://github.com/quickerfaster/ui-library"
         }
 
 
@@ -29,8 +26,10 @@
 
     "require": {
         "php": "^8.3",
+        "endroid/qr-code": "^6.1",
         "fakerphp/faker": "^1.23",
         "laravel/framework": "^13.17",
+        "laravel/sanctum": "^4.5",
         "laravel/tinker": "^3.0",
         "quicker-faster/ui-library": "*@dev"
     },

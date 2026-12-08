@@ -1,9 +1,9 @@
 #!/bin/bash
 ### Staging ###
-# PROJECT_DIR="/home/quickerf/agriwatts-demo"
+PROJECT_DIR="/home/quickerf/agriwatts-demo"
 
 ### Production ###
-PROJECT_DIR="/home/quickerf/quick_hr"
+# PROJECT_DIR="/home/quickerf/quick_hr"
 
 LOCKFILE="$PROJECT_DIR/storage/framework/queue-worker.lock"
 # PHP_BIN: find the correct PHP binary for cPanel cron.

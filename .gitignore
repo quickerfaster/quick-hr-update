@@ -29,3 +29,17 @@ npm-debug.log
 yarn-error.log
 /database/*.sqlite
 /database/*.sqlite-journal
+
+# Android
+android-kiosk/app/build/
+android-kiosk/.gradle/
+android-kiosk/build/
+android-kiosk/*.apk
+android-kiosk/*.aab
+android-clock-app/app/build/
+android-clock-app/.gradle/
+android-clock-app/build/
+android-clock-app/*.apk
+android-clock-app/*.aab
+*.apk
+*.aab

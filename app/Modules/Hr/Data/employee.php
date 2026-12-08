@@ -3,6 +3,17 @@
 return [
   'model' => 'App\Modules\Hr\Models\Employee',
   'fieldDefinitions' => [
+    'kiosk_pin' => [
+      'display' => 'inline',
+      'fillable' => true,
+      'field_type' => 'password',
+      'label' => 'Kiosk PIN',
+      'validation' => 'nullable|string|min:4|max:6',
+      'searchable' => false,
+      'filterable' => false,
+      'sortable' => false,
+      'hidden_in_table' => true,
+    ],
     'employee_number' => [
       'display' => 'inline',
       'fillable' => true,
@@ -305,6 +316,7 @@ return [
       'fields' => [
         '0' => 'user_id',
         '1' => 'tag_ids',
+        '2' => 'kiosk_pin',
       ],
     ],
   ],

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WidelyHR Kiosk</string>
+    <string name="camera_permission_rationale">Camera is required for face recognition clock-in.</string>
+    <string name="location_permission_rationale">Location is used to verify clock-in location.</string>
+    <string name="face_guide_hint">Walk up and look at the camera to clock in/out</string>
+    <string name="face_recognized">Welcome, %1$s</string>
+    <string name="clocked_in_at">Clocked In at %1$s</string>
+    <string name="clocked_out_at">Clocked Out at %1$s</string>
+    <string name="face_not_recognized">Face not recognized</string>
+    <string name="poor_lighting">Move to better lighting</string>
+    <string name="admin_settings">Admin Settings</string>
+    <string name="enroll_staff">Enroll Staff</string>
+    <string name="activate_device">Activate this device</string>
+    <string name="enter_activation_code">Enter activation code</string>
+    <string name="scan_qr_code">Scan QR Code</string>
+    <string name="enter_code_manually">Enter Code Manually</string>
+    <string name="setup_complete">Setup complete</string>
+    <string name="sync_now">Sync Now</string>
+    <string name="last_sync">Last Sync: %1$s</string>
+    <string name="device_suspended">This kiosk has been suspended. Contact your administrator.</string>
+    <string name="system_error">System error — contact support</string>
+    <string name="camera_not_available">Camera not available. Please restart the device.</string>
+    <string name="low_storage_warning">Low storage space. Please clear old data.</string>
+</resources>

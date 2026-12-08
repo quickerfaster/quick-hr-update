@@ -5,6 +5,7 @@ namespace App\Modules\Attendance\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Attendance\Jobs\ProcessAttendanceJob;
 use App\Modules\Attendance\Models\ClockEvent;
+use App\Modules\Attendance\Models\KioskDevice;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Attendance\Services\AttendanceAggregator;
 use Illuminate\Http\Request;
@@ -17,6 +18,29 @@ class ClockEventController extends Controller
     public function __construct(
         private AttendanceAggregator $aggregator
     ) {}
+
+    /**
+     * Authenticate the request via Bearer token.
+     * First checks Sanctum personal access tokens (phone clock app),
+     * then falls back to kiosk device tokens.
+     */
+    protected function getDeviceFromToken(Request $request): ?KioskDevice
+    {
+        $token = $request->bearerToken();
+        if (!$token) return null;
+
+        // Check if this is a Sanctum personal access token (phone clock app)
+        $accessToken = \Laravel\Sanctum\PersonalAccessToken::findToken($token);
+        if ($accessToken && $accessToken->tokenable) {
+            // Sanctum-authenticated — authorize as a virtual device
+            $device = new KioskDevice();
+            $device->status = 'active';
+            return $device;
+        }
+
+        // Kiosk device token fallback
+        return KioskDevice::where('api_token', $token)->first();
+    }
 
     /**
      * Convert Android payload timestamp (milliseconds) to datetime string
@@ -41,7 +65,7 @@ class ClockEventController extends Controller
     private function validateAndroidEvent(array $androidEvent)
     {
         $validator = Validator::make($androidEvent, [
-            'employee_id' => 'required|string',
+            'employee_id' => 'nullable|string',
             'employee_number' => 'required|string|exists:employees,employee_number',
             'event_type' => 'required|in:check-in,check-out',
             'timestamp' => 'required|numeric',
@@ -104,13 +128,27 @@ class ClockEventController extends Controller
         $employeeId = $employee->id;
         $companyId = $employee->company_id;
 
-        // Convert microdegrees to decimal for storage
-        $lat = $internalData['latitude'] ? round($internalData['latitude'] / 1_000_000, 8) : null;
-        $lng = $internalData['longitude'] ? round($internalData['longitude'] / 1_000_000, 8) : null;
+        // Coordinates are already in decimal degrees from the Android app
+        $lat = $internalData['latitude'] ?? null;
+        $lng = $internalData['longitude'] ?? null;
 
         // Map to internal event type
         $eventType = $this->convertEventType($internalData['attendance_type']);
         $timestamp = $internalData['attendance_time'];
+
+        // GEOFENCE VALIDATION for clock-in events
+        if ($eventType === 'clock_in' && $lat !== null && $lng !== null) {
+            $validator = app(\App\Modules\Attendance\Services\GeofenceValidator::class);
+            $geofenceResult = $validator->validate($employeeId, (float) $lat, (float) $lng);
+
+            if (!$geofenceResult['passed']) {
+                return [
+                    'status' => 'geofence_blocked',
+                    'message' => $geofenceResult['reason'] ?? 'Outside allowed geofence area.',
+                    'employee_number' => $internalData['employee_number'],
+                ];
+            }
+        }
 
         // IDEMPOTENCY CHECK: Prevent duplicate events using integer employee_id
         $existing = ClockEvent::where('employee_id', $employeeId)
@@ -164,6 +202,11 @@ class ClockEventController extends Controller
      */
     public function store(Request $request)
     {
+        $device = $this->getDeviceFromToken($request);
+        if (!$device || !$device->isActive()) {
+            return response()->json(['success' => false, 'message' => 'Device not authorized.'], 403);
+        }
+
         try {
             // Validate the Android format payload
             $validatedAndroidEvent = $this->validateAndroidEvent($request->all());
@@ -185,6 +228,14 @@ class ClockEventController extends Controller
                         'event_type' => $result['event_type']
                     ]
                 ], 200);
+            }
+
+            if ($result['status'] === 'geofence_blocked') {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['message'],
+                    'status' => 'geofence_blocked',
+                ], 403);
             }
 
             if ($result['status'] === 'error') {
@@ -232,16 +283,24 @@ class ClockEventController extends Controller
      */
     public function batchStore(Request $request)
     {
+        $device = $this->getDeviceFromToken($request);
+        if (!$device || !$device->isActive()) {
+            return response()->json(['success' => false, 'message' => 'Device not authorized.'], 403);
+        }
+
         try {
-            // Validate that request contains an array
-            if (!is_array($request->all())) {
+            // Accept both raw array [...] and wrapped {"events": [...]}
+            $body = $request->all();
+            if (isset($body['events']) && is_array($body['events'])) {
+                $androidEvents = $body['events'];
+            } elseif (is_array($body) && isset($body[0])) {
+                $androidEvents = $body;
+            } else {
                 return response()->json([
                     'success' => false,
                     'message' => 'Request must contain an array of events'
                 ], 400);
             }
-
-            $androidEvents = $request->all();
             $results = [
                 'total' => count($androidEvents),
                 'created' => 0,

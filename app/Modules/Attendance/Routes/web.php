@@ -5,19 +5,12 @@ use App\Modules\Attendance\Http\Controllers\ClockEventController;
 use App\Modules\Attendance\Http\Controllers\KioskController;
 use App\Modules\Attendance\Http\Controllers\ClockAppController;
 
-Route::middleware([
-    'web',
-    'auth',
-])->group(function () {
+// Clock Event API routes (token authenticated via Bearer token in controller)
+Route::post('/api/clock-events', [ClockEventController::class, 'store'])
+    ->name('clock-events.store');
 
-    // Clock Event API routes (for Android sync)
-    Route::post('/api/clock-events', [ClockEventController::class, 'store'])
-        ->name('clock-events.store');
-
-    Route::post('/api/clock-events/batch', [ClockEventController::class, 'storeBatch'])
-        ->name('clock-events.store-batch');
-
-});
+Route::post('/api/clock-events/batch', [ClockEventController::class, 'batchStore'])
+    ->name('clock-events.store-batch');
 
 // Kiosk API routes (token validated in controller via api_token)
 Route::get('/api/kiosk/check-activation', [KioskController::class, 'checkActivation'])
@@ -35,9 +28,47 @@ Route::post('/api/kiosk/heartbeat', [KioskController::class, 'heartbeat'])
 Route::post('/api/kiosk/pin-verify', [KioskController::class, 'pinVerify'])
     ->name('kiosk.pin-verify');
 
-// Clock App API routes
-Route::get('/api/clock-app/config', [ClockAppController::class, 'config'])
-    ->name('clock-app.config');
+Route::post('/api/kiosk/set-pin', [KioskController::class, 'setPin'])
+    ->name('kiosk.set-pin');
+
+// Clock App API routes (token-authenticated via Sanctum)
+Route::post('/api/auth/login', [ClockAppController::class, 'login'])
+    ->name('clock-app.login');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/api/clock-app/config', [ClockAppController::class, 'config'])
+        ->name('clock-app.config');
+
+    Route::get('/api/clock-app/timeline', [ClockAppController::class, 'timeline'])
+        ->name('clock-app.timeline');
+});
+
+// Device Registration Management (admin)
+Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('/attendance/device-registrations', function () {
+        return view('attendance::device-registrations');
+    })->name('attendance.device-registrations');
+
+    Route::get('/attendance/device-registrations/{id}/unbind', function ($id) {
+        \App\Modules\Attendance\Models\DeviceRegistration::destroy($id);
+        return redirect()->route('attendance.device-registrations')
+            ->with('success', 'Device unbound successfully.');
+    })->name('attendance.device-registrations.unbind');
+
+    // Kiosk Device management (uses drawers — index only)
+    Route::get('/attendance/kiosk-devices', function () {
+        return view('attendance::kiosk-devices');
+    })->name('attendance.kiosk-devices');
+
+    Route::get('/attendance/kiosk-devices/{id}/qr', function () {
+        return view('attendance::kiosk-qr');
+    })->name('attendance.kiosk-devices.qr');
+
+    // Kiosk & Clock App Reports dashboard
+    Route::get('/attendance/dashboard-kiosk-reports', function () {
+        return view('attendance::dashboard-kiosk-reports');
+    })->name('attendance.dashboard-kiosk-reports');
+});
 
 Route::middleware(['web', 'auth'])->group(function () {
 

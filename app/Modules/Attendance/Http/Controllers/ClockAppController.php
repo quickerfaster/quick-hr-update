@@ -3,10 +3,103 @@
 namespace App\Modules\Attendance\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Modules\Attendance\Models\ClockEvent;
+use App\Modules\Hr\Models\Employee;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class ClockAppController extends Controller
 {
+    /**
+     * Authenticate an employee via email + password.
+     * Enforces hard device-binding: one employee per device.
+     *
+     * POST /api/auth/login
+     */
+    public function login(Request $request)
+    {
+        $request->validate([
+            'email'     => 'required|email',
+            'password'  => 'required|string',
+            'device_id' => 'nullable|string|max:255',
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        if (! $user || ! Hash::check($request->password, $user->password)) {
+            throw ValidationException::withMessages([
+                'email' => ['The provided credentials are incorrect.'],
+            ]);
+        }
+
+        // Find associated employee record
+        $employee = Employee::where('email', $user->email)
+            ->orWhere('user_id', $user->id)
+            ->first();
+
+        if (! $employee) {
+            throw ValidationException::withMessages([
+                'email' => ['No employee profile found for this account.'],
+            ]);
+        }
+
+        // --- Hard device binding / buddy-punching prevention ---
+        $deviceId = $request->input('device_id');
+
+        if ($deviceId) {
+            $existingRegistration = DB::table('device_registrations')
+                ->where('device_id', $deviceId)
+                ->first();
+
+            if ($existingRegistration) {
+                // Device already registered to a DIFFERENT employee → hard reject
+                if ($existingRegistration->employee_id != $employee->id) {
+                    return response()->json([
+                        'error'   => 'device_bound',
+                        'message' => 'This device is already registered to another employee. Each employee must use their own device. Contact HR to reset device binding.',
+                    ], 403);
+                }
+
+                // Same employee → update login time
+                DB::table('device_registrations')
+                    ->where('device_id', $deviceId)
+                    ->update([
+                        'employee_number' => $employee->employee_number,
+                        'last_login_at'   => now(),
+                        'updated_at'      => now(),
+                    ]);
+            } else {
+                // New device → bind it to this employee
+                DB::table('device_registrations')->insert([
+                    'device_id'       => $deviceId,
+                    'employee_id'     => $employee->id,
+                    'employee_number' => $employee->employee_number,
+                    'last_login_at'   => now(),
+                    'created_at'      => now(),
+                    'updated_at'      => now(),
+                ]);
+            }
+        }
+
+        $token = $user->createToken('clock-app')->plainTextToken;
+
+        return response()->json([
+            'token' => $token,
+            'employee' => [
+                'id'              => $employee?->id,
+                'employee_number' => $employee?->employee_number ?? '',
+                'first_name'      => $employee?->first_name ?? $user->name,
+                'last_name'       => $employee?->last_name ?? '',
+                'display_name'    => $employee?->display_name ?? $user->name,
+                'email'           => $user->email,
+                'profile_picture_url' => $employee?->profile_picture_url ?? null,
+            ],
+        ]);
+    }
+
     /**
      * Return company clock-in policies for the personal phone app.
      *
@@ -27,5 +120,73 @@ class ClockAppController extends Controller
             'photo_capture_enabled'   => false,
             'session_timeout_hours'   => 12,
         ]);
+    }
+
+    /**
+     * Return today's timeline of clock events for the authenticated employee.
+     *
+     * GET /api/clock-app/timeline?date=2026-12-03
+     */
+    public function timeline(Request $request)
+    {
+        $date = $request->get('date', now()->toDateString());
+
+        $employee = $this->resolveEmployee($request);
+
+        if (! $employee) {
+            return response()->json([
+                'date'   => $date,
+                'events' => [],
+                'total_hours' => '0.0',
+                'status' => 'absent',
+            ]);
+        }
+
+        $events = ClockEvent::where('employee_number', $employee->employee_number)
+            ->whereDate('timestamp', $date)
+            ->orderBy('timestamp')
+            ->get()
+            ->map(fn ($e) => [
+                'event_type' => $e->event_type,
+                'timestamp'  => $e->timestamp?->toISOString(),
+                'method'     => $e->method ?? 'pin',
+            ]);
+
+        // Calculate total hours (simplified — pairs clock-in/out events)
+        $totalMinutes = 0;
+        $clockIn = null;
+        foreach ($events as $event) {
+            if ($event['event_type'] === 'check-in' || $event['event_type'] === 'clock_in') {
+                $clockIn = strtotime($event['timestamp']);
+            } elseif (($event['event_type'] === 'check-out' || $event['event_type'] === 'clock_out') && $clockIn) {
+                $totalMinutes += (strtotime($event['timestamp']) - $clockIn) / 60;
+                $clockIn = null;
+            }
+        }
+
+        $status = $events->count() > 0 ? 'present' : 'absent';
+
+        return response()->json([
+            'date'        => $date,
+            'events'      => $events->values(),
+            'total_hours' => number_format($totalMinutes / 60, 2),
+            'status'      => $status,
+        ]);
+    }
+
+    /**
+     * Resolve the employee from the authenticated user.
+     */
+    private function resolveEmployee(Request $request): ?Employee
+    {
+        $user = $request->user();
+
+        if (! $user) {
+            return null;
+        }
+
+        return Employee::where('email', $user->email)
+            ->orWhere('user_id', $user->id)
+            ->first();
     }
 }
