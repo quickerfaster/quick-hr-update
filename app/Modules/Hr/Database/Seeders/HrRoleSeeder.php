@@ -100,6 +100,11 @@ class HrRoleSeeder extends Seeder
             'recalculate_attendance',
             'view_attendance_overview', 'view_scheduling_overview', 'view_policy_overview',
 
+            // Kiosk & Device Management
+            'view_kiosk_device', 'create_kiosk_device', 'edit_kiosk_device', 'delete_kiosk_device',
+            'view_device_registration', 'create_device_registration', 'edit_device_registration', 'delete_device_registration',
+            'view_dashboard_kiosk_reports',
+
             // Leave Module
             'view_leave_request', 'create_leave_request', 'edit_leave_request', 'delete_leave_request',
             'view_leave_type', 'create_leave_type', 'edit_leave_type', 'delete_leave_type',
@@ -170,6 +175,11 @@ class HrRoleSeeder extends Seeder
             'view_work_pattern', 'view_employee_work_pattern',
             'view_policy_assignment',
             'view_attendance_overview', 'view_scheduling_overview', 'view_policy_overview',
+
+            // Kiosk & Device Management (view + basic management)
+            'view_kiosk_device', 'create_kiosk_device', 'edit_kiosk_device',
+            'view_device_registration', 'create_device_registration', 'edit_device_registration',
+            'view_dashboard_kiosk_reports',
 
             // Leave Module (view + manage)
             'view_leave_request', 'create_leave_request', 'edit_leave_request',
