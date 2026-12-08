@@ -174,7 +174,7 @@ class KioskController extends Controller
                 'geofence_latitude'       => $device->geofence_latitude,
                 'geofence_longitude'      => $device->geofence_longitude,
                 'geofence_radius_meters'  => $device->geofence_radius_meters ?? 100,
-                'allowed_clock_methods'   => $device->allowed_clock_methods ?? ['face'],
+                'allowed_clock_methods'   => is_string($device->allowed_clock_methods) ? json_decode($device->allowed_clock_methods, true) : ($device->allowed_clock_methods ?? ['face']),
                 'face_match_threshold'    => $device->face_match_threshold ?? 0.65,
                 'sync_interval_minutes'   => $device->sync_interval_minutes ?? 15,
                 'kiosk_mode_enabled'      => $device->kiosk_mode ?? true,
