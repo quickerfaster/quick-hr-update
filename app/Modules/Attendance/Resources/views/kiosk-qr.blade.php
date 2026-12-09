@@ -30,8 +30,8 @@
         $device = \App\Modules\Attendance\Models\KioskDevice::find(request()->route('id'));
         if (!$device) { echo '<h3>Device not found</h3>'; exit; }
         $code = $device->activation_code;
-        // Build the full activation URL that both kiosk and clock apps can parse
-        $baseUrl = rtrim(config('app.url'), '/');
+        // Build the full activation URL using the actual request host (not APP_URL which may be localhost)
+        $baseUrl = request()->getSchemeAndHttpHost();
         $qrContent = "{$baseUrl}/activate?code={$code}";
     @endphp
 
