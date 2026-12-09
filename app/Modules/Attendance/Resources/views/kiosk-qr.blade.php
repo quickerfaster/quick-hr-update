@@ -30,7 +30,9 @@
         $device = \App\Modules\Attendance\Models\KioskDevice::find(request()->route('id'));
         if (!$device) { echo '<h3>Device not found</h3>'; exit; }
         $code = $device->activation_code;
-        $serverUrl = $device->server_url ?? '';
+        // Build the full activation URL that both kiosk and clock apps can parse
+        $baseUrl = rtrim(config('app.url'), '/');
+        $qrContent = "{$baseUrl}/activate?code={$code}";
     @endphp
 
     <h3>📱 Kiosk Activation QR Code</h3>
@@ -60,7 +62,7 @@
     <script>
         // Generate QR code
         const qrCode = new QRCode(document.getElementById("qrcode"), {
-            text: "{{ $code }}",
+            text: "{{ $qrContent }}",
             width: 280,
             height: 280,
             colorDark: "#000000",

@@ -63,7 +63,10 @@ class LoginViewModel @Inject constructor(
     }
 
     fun onQrCodeScanned(qrContent: String) {
-        // Parse QR: widelyhr://setup?url=agriwatts.widelyhr.com
+        // Parse QR to extract server URL:
+        //   widelyhr://setup?url=SERVER  → extracts url param
+        //   https://SERVER/anything      → extracts scheme://host:port
+        //   plain-domain                 → auto-prepends https://
         val url = try {
             if (qrContent.contains("://setup")) {
                 val uri = java.net.URI(qrContent)
@@ -71,8 +74,11 @@ class LoginViewModel @Inject constructor(
                 query.split("&")
                     .firstOrNull { it.startsWith("url=") }
                     ?.removePrefix("url=") ?: qrContent
-            } else if (qrContent.startsWith("http")) {
-                qrContent
+            } else if (qrContent.startsWith("http://") || qrContent.startsWith("https://")) {
+                // Extract base URL (scheme + host + port) — strip path/query
+                val uri = java.net.URI(qrContent)
+                val port = if (uri.port > 0) ":${uri.port}" else ""
+                "${uri.scheme}://${uri.host}$port"
             } else {
                 "https://$qrContent"
             }
