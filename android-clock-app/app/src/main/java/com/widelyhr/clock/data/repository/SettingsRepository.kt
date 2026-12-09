@@ -80,17 +80,17 @@ class SettingsRepository @Inject constructor(
     suspend fun getLastClockStatus(): String = settingsFlow.first().lastClockStatus
     suspend fun getLastClockTime(): Long = settingsFlow.first().lastClockTime
     suspend fun getBreakStartTime(): Long = settingsFlow.first().breakStartTime
-    suspend fun getDeviceId(): String {
-        val current = settingsFlow.first()
-        // Device ID is not in DataStore, but we need one
-        // Generate one per install — store as baseUrl actually; we need a real device ID
-        // For simplicity, use UUID + store it
-        return current.baseUrl // placeholder — we'll manage deviceId separately
-    }
+    suspend fun getDeviceId(): String = getOrCreateDeviceId()
 
     // Setters
     suspend fun saveBaseUrl(url: String) {
-        context.dataStore.edit { it[KEY_BASE_URL] = url }
+        // Ensure the URL always has a scheme — OkHttp requires it
+        val normalized = if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            "https://$url"
+        } else {
+            url
+        }
+        context.dataStore.edit { it[KEY_BASE_URL] = normalized }
     }
 
     suspend fun saveAuthToken(token: String) {

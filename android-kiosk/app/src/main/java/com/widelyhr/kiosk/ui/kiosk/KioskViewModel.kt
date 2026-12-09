@@ -2,6 +2,7 @@ package com.widelyhr.kiosk.ui.kiosk
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import android.graphics.Rect
 import android.location.LocationManager
 import androidx.lifecycle.ViewModel
@@ -57,8 +58,12 @@ data class KioskUiState(
     val pinCode: String = "",
     val pinError: String? = null,
     val pinVerifying: Boolean = false,
-    val isIdle: Boolean = false
-)
+    val isIdle: Boolean = false,
+    val allowedClockMethods: List<String> = listOf("face", "pin")
+) {
+    val faceEnabled: Boolean get() = allowedClockMethods.any { it.equals("face", ignoreCase = true) || it.equals("face_recognition", ignoreCase = true) }
+    val pinEnabled: Boolean get() = allowedClockMethods.any { it.equals("pin", ignoreCase = true) || it.equals("pin_entry", ignoreCase = true) }
+}
 
 @HiltViewModel
 class KioskViewModel @Inject constructor(
@@ -92,6 +97,7 @@ class KioskViewModel @Inject constructor(
         observeRecentEvents()
         checkDeviceStatus()
         loadEmployeeCount()
+        observeAllowedClockMethods()
         loadPendingSyncCount()
         resetIdleTimer()
     }
@@ -101,9 +107,11 @@ class KioskViewModel @Inject constructor(
      * and receive live config updates (geofence, clock methods, thresholds, etc.)
      */
     private fun startHeartbeatLoop() {
+        Log.e("KioskVM", "🔥 Heartbeat loop STARTED")
         viewModelScope.launch {
             while (true) {
                 try {
+                    Log.e("KioskVM", "💓 Heartbeat tick")
                     val settings = settingsRepository.settings.first()
                     val request = com.widelyhr.kiosk.data.network.dto.HeartbeatRequest(
                         deviceId = settings.deviceId,
@@ -117,16 +125,19 @@ class KioskViewModel @Inject constructor(
                         // Apply config from server
                         body?.config?.let { config ->
                             settingsRepository.saveKioskConfig(config)
-                        }
+                            Log.e("KioskVM", "Heartbeat: config updated, threshold=${config.faceMatchThreshold}, methods=${config.allowedClockMethods}")
+                        } ?: Log.e("KioskVM", "Heartbeat: response had no config object (body=${body != null})")
                         // Update device status if changed
                         body?.status?.let { status ->
                             if (status != settings.deviceStatus) {
                                 settingsRepository.updateDeviceStatus(status)
                             }
                         }
+                    } else {
+                        Log.w("KioskVM", "Heartbeat failed: code=${response.code()}, body=${response.errorBody()?.string()}")
                     }
-                } catch (_: Exception) {
-                    // Heartbeat failures are non-critical — skip silently
+                } catch (e: Exception) {
+                    Log.e("KioskVM", "Heartbeat error: ${e.javaClass.simpleName}: ${e.message}")
                 }
                 delay(60_000L) // 60 seconds between heartbeats
             }
@@ -226,6 +237,28 @@ class KioskViewModel @Inject constructor(
         viewModelScope.launch {
             val count = employeeRepository.getActiveCount()
             _uiState.value = _uiState.value.copy(employeeCount = count)
+        }
+    }
+
+    /**
+     * Observe allowed clock methods from settings and update UI state.
+     * When face recognition is disabled, the camera is hidden and PIN entry is shown.
+     */
+    private fun observeAllowedClockMethods() {
+        Log.e("KioskVM", "🔍 observeAllowedClockMethods STARTED")
+        viewModelScope.launch {
+            settingsRepository.settings.collect { settings ->
+                val methods = settings.allowedClockMethods
+                Log.e("KioskVM", "🔍 allowedClockMethods changed: $methods")
+                _uiState.value = _uiState.value.copy(allowedClockMethods = methods)
+                // If face is not allowed, auto-show PIN entry
+                val faceAllowed = methods.any { it.equals("face", ignoreCase = true) || it.equals("face_recognition", ignoreCase = true) }
+                Log.e("KioskVM", "🔍 faceAllowed=$faceAllowed, pinEnabled=${_uiState.value.pinEnabled}")
+                if (!faceAllowed && !_uiState.value.showPinEntry) {
+                    Log.e("KioskVM", "🔍 Auto-showing PIN entry")
+                    _uiState.value = _uiState.value.copy(showPinEntry = true)
+                }
+            }
         }
     }
 

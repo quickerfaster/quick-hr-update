@@ -129,8 +129,8 @@ fun KioskScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Camera preview
-        if (hasCameraPermission) {
+        // Camera preview — only shown when face recognition is enabled
+        if (hasCameraPermission && uiState.faceEnabled) {
             AndroidView(
                 factory = { ctx ->
                     val previewView = PreviewView(ctx)
@@ -215,13 +215,19 @@ fun KioskScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Hint text
+            // Hint text — changes based on allowed clock methods
             Text(
-                text = "Walk up and look at the camera to clock in/out",
+                text = when {
+                    uiState.faceEnabled && uiState.pinEnabled -> "Walk up and look at the camera to clock in/out"
+                    uiState.faceEnabled -> "Walk up and look at the camera to clock in/out"
+                    uiState.pinEnabled -> "Enter your PIN to clock in/out"
+                    else -> "Clock in/out"
+                },
                 color = Color.White.copy(alpha = 0.7f),
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
             )
+
         }
 
         // Bottom section: recent activity + settings
@@ -321,7 +327,7 @@ fun KioskScreen(
 
             NotRecognizedOverlay(
                 visible = uiState.showNotRecognized,
-                onUsePin = { viewModel.showPinEntry() }
+                onUsePin = if (uiState.pinEnabled) {{ viewModel.showPinEntry() }} else null
             )
 
             // PIN entry overlay

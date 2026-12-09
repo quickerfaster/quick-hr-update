@@ -2,6 +2,7 @@ package com.widelyhr.kiosk.ui.admin
 
 import android.content.Context
 import android.util.Log
+import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.widelyhr.kiosk.data.network.KioskApiService
@@ -214,13 +215,19 @@ class ActivationViewModel @Inject constructor(
                     if (response.isSuccessful) {
                         val body = response.body()
                         Log.d("ActivationVM", "Attempt $attempt: body success=${body?.success}, token=${if (body?.token != null) "present" else "null"}")
+                        Log.d("ActivationVM", "Attempt $attempt: config present=${body?.config != null}, threshold=${body?.config?.faceMatchThreshold}, syncInterval=${body?.config?.syncIntervalMinutes}")
                         if (body?.success == true && body.token != null) {
                             settingsRepository.saveAuthToken(body.token)
                             settingsRepository.saveCompanyInfo(
                                 body.companyId ?: "",
                                 body.companyName ?: ""
                             )
-                            body.config?.let { settingsRepository.saveKioskConfig(it) }
+                            body.config?.let {
+                                Log.d("ActivationVM", "Saving config: threshold=${it.faceMatchThreshold}, syncInterval=${it.syncIntervalMinutes}, kioskMode=${it.kioskModeEnabled}")
+                                settingsRepository.saveKioskConfig(it)
+                                val savedThreshold = settingsRepository.getFaceMatchThreshold()
+                                Toast.makeText(context, "Config saved! Threshold: $savedThreshold", Toast.LENGTH_LONG).show()
+                            } ?: Toast.makeText(context, "WARNING: Config is null!", Toast.LENGTH_LONG).show()
                             settingsRepository.markSetupComplete()
 
                             // Download employees using the fresh API service

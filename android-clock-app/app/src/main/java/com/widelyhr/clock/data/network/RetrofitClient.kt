@@ -16,7 +16,8 @@ object RetrofitClient {
     private var currentBaseUrl: String? = null
 
     fun getAuthApiService(settingsRepository: SettingsRepository): AuthApiService {
-        val baseUrl = runBlocking { settingsRepository.getBaseUrl() }
+        val rawUrl = runBlocking { settingsRepository.getBaseUrl() }
+        val baseUrl = normalizeUrl(rawUrl)
 
         if (authApiService == null || baseUrl != currentBaseUrl) {
             rebuildServices(baseUrl, settingsRepository)
@@ -26,13 +27,22 @@ object RetrofitClient {
     }
 
     fun getClockApiService(settingsRepository: SettingsRepository): ClockApiService {
-        val baseUrl = runBlocking { settingsRepository.getBaseUrl() }
+        val rawUrl = runBlocking { settingsRepository.getBaseUrl() }
+        val baseUrl = normalizeUrl(rawUrl)
 
         if (clockApiService == null || baseUrl != currentBaseUrl) {
             rebuildServices(baseUrl, settingsRepository)
         }
 
         return clockApiService!!
+    }
+
+    private fun normalizeUrl(url: String): String {
+        return if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            "https://$url"
+        } else {
+            url
+        }
     }
 
     private fun rebuildServices(baseUrl: String, settingsRepository: SettingsRepository) {

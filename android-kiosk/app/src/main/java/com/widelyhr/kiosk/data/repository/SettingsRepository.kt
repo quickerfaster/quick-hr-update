@@ -69,7 +69,7 @@ class SettingsRepository @Inject constructor(
             deviceModel = android.os.Build.MODEL,
             appVersion = "1.0.0",
             requireGeofence = regularPrefs.getBoolean(KEY_REQUIRE_GEOFENCE, false),
-            allowedClockMethods = getStringList(KEY_ALLOWED_CLOCK_METHODS, listOf("face")),
+            allowedClockMethods = getStringList(KEY_ALLOWED_CLOCK_METHODS, listOf("face", "pin")),
             configVersion = regularPrefs.getInt(KEY_CONFIG_VERSION, 0),
             deviceStatus = regularPrefs.getString(KEY_DEVICE_STATUS, "active") ?: "active"
         )
@@ -120,7 +120,13 @@ class SettingsRepository @Inject constructor(
     suspend fun isKioskMode(): Boolean = _settings.value.kioskMode
 
     suspend fun saveBaseUrl(url: String) {
-        saveSettings(_settings.value.copy(baseUrl = url))
+        // Ensure the URL always has a scheme — OkHttp requires it
+        val normalized = if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            "https://$url"
+        } else {
+            url
+        }
+        saveSettings(_settings.value.copy(baseUrl = normalized))
     }
 
     suspend fun saveAuthToken(token: String, expiry: Long = 0) {
@@ -144,7 +150,7 @@ class SettingsRepository @Inject constructor(
             syncIntervalMinutes = config.syncIntervalMinutes,
             faceMatchThreshold = config.faceMatchThreshold,
             requireGeofence = config.requireGeofence,
-            allowedClockMethods = config.allowedClockMethods ?: listOf("face"),
+            allowedClockMethods = config.allowedClockMethods ?: listOf("face", "pin"),
             kioskMode = config.kioskModeEnabled,
             isMultiCompany = config.isMultiCompany
         ))

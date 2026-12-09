@@ -160,24 +160,54 @@ fun ActivationScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // Server URL field
-        OutlinedTextField(
-            value = uiState.serverUrl,
-            onValueChange = { viewModel.updateServerUrl(it) },
-            label = { Text("Server URL", color = Color.White.copy(alpha = 0.6f)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = Color(0xFF4CAF50),
-                unfocusedBorderColor = Color.White.copy(alpha = 0.3f)
+        // Processing indicator — shown after QR scan or during activation
+        if (uiState.isActivating || uiState.isPolling) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(16.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(48.dp),
+                    color = Color(0xFF4CAF50),
+                    strokeWidth = 4.dp
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = if (uiState.isPolling) "Waiting for activation..." else "Activating device...",
+                    color = Color.White.copy(alpha = 0.8f),
+                    fontSize = 14.sp
+                )
+                if (uiState.isPolling && uiState.shortCode.isNotBlank()) {
+                    Text(
+                        text = "Code: ${uiState.shortCode}",
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontSize = 12.sp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        // Hide buttons during processing to prevent interruption
+        if (!uiState.isActivating && !uiState.isPolling) {
+            if (uiState.showManualEntry) {
+            // Server URL — only shown in manual entry mode
+            OutlinedTextField(
+                value = uiState.serverUrl,
+                onValueChange = { viewModel.updateServerUrl(it) },
+                label = { Text("Server URL", color = Color.White.copy(alpha = 0.6f)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = Color(0xFF4CAF50),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.3f)
+                )
             )
-        )
 
-        Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-        if (uiState.showManualEntry) {
             // Manual activation code entry
             OutlinedTextField(
                 value = uiState.activationCode,
@@ -268,6 +298,7 @@ fun ActivationScreen(
                 Text("Enter Code Manually", fontSize = 16.sp)
             }
         }
+        } // end if (!isActivating && !isPolling)
 
         // Error message
         val errorMessage = uiState.errorMessage

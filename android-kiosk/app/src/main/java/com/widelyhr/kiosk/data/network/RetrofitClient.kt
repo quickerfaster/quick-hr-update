@@ -18,7 +18,13 @@ object RetrofitClient {
     private var currentBaseUrl: String? = null
 
     fun getApiService(context: Context, settingsRepository: SettingsRepository): KioskApiService {
-        val baseUrl = runBlocking { settingsRepository.getBaseUrl() }
+        val rawUrl = runBlocking { settingsRepository.getBaseUrl() }
+        // Safety net: ensure URL has a scheme (should already be normalized by SettingsRepository)
+        val baseUrl = if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
+            "https://$rawUrl"
+        } else {
+            rawUrl
+        }
 
         if (apiService == null || baseUrl != currentBaseUrl) {
             currentBaseUrl = baseUrl

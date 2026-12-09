@@ -21,7 +21,7 @@ data class AppSettings(
     val deviceModel: String = android.os.Build.MODEL,
     val appVersion: String = "1.0.0",
     val requireGeofence: Boolean = false,
-    val allowedClockMethods: List<String> = listOf("face"),
+    val allowedClockMethods: List<String> = listOf("face", "pin"),
     val configVersion: Int = 0,
     val deviceStatus: String = "active",
     val isMultiCompany: Boolean = false

@@ -117,7 +117,7 @@ fun ConfirmationOverlay(
 @Composable
 fun NotRecognizedOverlay(
     visible: Boolean,
-    onUsePin: () -> Unit = {},
+    onUsePin: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
@@ -151,17 +151,19 @@ fun NotRecognizedOverlay(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Please try again or use your PIN",
+                    text = if (onUsePin != null) "Please try again or use your PIN" else "Please try again",
                     color = Color.White.copy(alpha = 0.8f),
                     fontSize = 14.sp
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = onUsePin,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f)),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text("Use PIN Instead", color = Color.White, fontSize = 14.sp)
+                if (onUsePin != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = onUsePin,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f)),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Use PIN Instead", color = Color.White, fontSize = 14.sp)
+                    }
                 }
             }
         }
