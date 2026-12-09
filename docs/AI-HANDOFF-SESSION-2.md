@@ -91,6 +91,21 @@
 - ✅ **`NotRecognizedOverlay`** — "Use PIN" button hidden when PIN not allowed
 - ✅ **Hint text** — adapts to available clock methods
 - ✅ **Client-side defaults** — `allowedClockMethods` defaults to `["face", "pin"]`
+- ✅ **Activation UX** — server URL field hidden until "Enter Manually" tapped
+- ✅ **QR scan feedback** — spinner with status text during processing
+- ✅ **Buttons hidden during processing** — prevents accidental double-taps
+
+### Clock App (Android)
+- ✅ **Device ID fix** — `getDeviceId()` now returns UUID instead of server URL
+- ✅ **QR parser** — extracts base URL from any HTTPS link (strips path/query)
+- ✅ **URL normalization** — auto-prepends `https://` on save and read
+- ✅ **Network security config** — staging + production domains added
+- ✅ **cPanel ready** — all localhost references are no-ops for production
+
+### Server
+- ✅ **Kiosk QR page** — now encodes full URL (`https://server/activate?code=...`) instead of just code
+- ✅ **QR uses request host** — `request()->getSchemeAndHttpHost()` instead of `config('app.url')`
+- ✅ **`allowed_clock_methods` hidden** — removed from kiosk device form until heartbeat delivery works
 
 ### Deployment
 - ✅ **Staging server** — `https://agriwatts-demo.quickerfaster.com` with cPanel auto-deploy
@@ -102,6 +117,7 @@
 ### Known Limitations
 - ⚠️ **`allowedClockMethods` heartbeat delivery** — server config changes for allowed clock methods don't reliably reach the kiosk via heartbeat (other fields like `face_match_threshold` and `require_geofence` work correctly)
 - ⚠️ **Field hidden from UI** — `allowed_clock_methods` hidden from kiosk device form until heartbeat delivery is fixed
+- ⚠️ **Clock app default URL** — starts empty (user must enter or scan QR)
 
 ---
 
@@ -180,21 +196,18 @@ When connecting via `localhost` (adb reverse), the interceptor rewrites the `Hos
 ---
 
 ## Pre-Code Checklist
-- [ ] `php artisan serve --port=8000` is running
-- [ ] `adb reverse tcp:8000 tcp:8000` is active (`adb reverse --list | grep 8000`)
 - [ ] Device connected (`adb devices`)
 - [ ] Read relevant existing code before editing
-- [ ] For server config changes: clear model config cache after
-  ```bash
-  php artisan tinker --execute="app(\QuickerFaster\UILibrary\Services\Config\ModelConfigRepository::class)->forget('attendance.kiosk_device');"
-  ```
+- [ ] For server config changes: trigger cPanel deploy + clear model config cache
+- [ ] Staging server: `https://agriwatts-demo.quickerfaster.com`
 
 ## Post-Code Checklist
 - [ ] Kiosk Build: `cd android-kiosk && ANDROID_HOME=~/Library/Android/sdk JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug`
 - [ ] Clock Build: `cd android-clock-app && ANDROID_HOME=~/Library/Android/sdk JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug`
 - [ ] Install: `~/Library/Android/sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk`
-- [ ] Test on device
-- [ ] Check `php artisan serve` terminal for API requests/errors
+- [ ] Test on device against staging server
+- [ ] Commit and push: `git add -A && git commit -m "..." && git push`
+- [ ] Trigger cPanel deploy if server files changed
 
 ---
 
@@ -211,30 +224,22 @@ cd /Users/mac/Projects/LaravelProjects/hr-consuming-app/android-clock-app
 ANDROID_HOME=~/Library/Android/sdk JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug
 ~/Library/Android/sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
 
-# Start dev server
-cd /Users/mac/Projects/LaravelProjects/hr-consuming-app
-php artisan serve --port=8000
+# Clear app data (if stored URL is corrupted)
+~/Library/Android/sdk/platform-tools/adb shell pm clear com.widelyhr.kiosk
+~/Library/Android/sdk/platform-tools/adb shell pm clear com.widelyhr.clock
 
-# Port forward (run after USB reconnect)
-~/Library/Android/sdk/platform-tools/adb reverse tcp:8000 tcp:8000
-
-# Clear all caches
-php artisan optimize:clear
-
-# Clear model config cache
-php artisan tinker --execute="app(\QuickerFaster\UILibrary\Services\Config\ModelConfigRepository::class)->forget('attendance.kiosk_device');"
-
-# Reset activation code
-php artisan tinker --execute="\App\Modules\Attendance\Models\KioskDevice::where('activation_code','MULTI-COMP-001')->update(['activation_code_used'=>false,'status'=>'pending','api_token'=>null,'device_id'=>null]);"
+# Force stop app
+~/Library/Android/sdk/platform-tools/adb shell am force-stop com.widelyhr.kiosk
 
 # Check device logs
-~/Library/Android/sdk/platform-tools/adb logcat -d -s KioskViewModel:D | tail -20
+~/Library/Android/sdk/platform-tools/adb logcat -d | grep -E "KioskVM|ActivationVM" | tail -20
 
-# Test login API
-curl -s -X POST http://localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{"email":"employee1@test.com","password":"password"}'
+# Test staging API
+curl -s https://agriwatts-demo.quickerfaster.com/api/kiosk/heartbeat -X POST -H "Content-Type: application/json" -d '{}'
 
-# Test heartbeat API
-curl -s -X POST http://localhost:8000/api/kiosk/heartbeat -H "Authorization: Bearer TOKEN" -H "Content-Type: application/json" -d '{"device_id":"test"}'
+# Git commit + push
+cd /Users/mac/Projects/LaravelProjects/hr-consuming-app
+git add -A && git commit -m "message" && git push
 ```
 
 ---
