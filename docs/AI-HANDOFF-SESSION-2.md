@@ -71,41 +71,37 @@
 
 ---
 
-## ⚠️ CURRENT ISSUE TO TROUBLESHOOT
+## What's Been Achieved (Session 2)
 
-### Problem: Kiosk Activation Fails with Network Error
+### Activation Fixes
+- ✅ **Idempotent activation** — same `device_id` retrying with used code returns existing token instead of "already used"
+- ✅ **Retry with exponential backoff** — 3 attempts (1s, 2s, 4s) on network errors
+- ✅ **URL scheme normalization** — auto-prepends `https://` if missing (prevents OkHttp crash)
+- ✅ **Network security config** — added staging/production domains for cleartext/SSL
+- ✅ **60s timeouts** — increased from 30s for activation requests
 
-**Symptoms:**
-1. First activation attempt → "Network error" on kiosk
-2. Second attempt → "Activation code already used" (server processed first attempt successfully)
-3. Server logs show `POST /api/kiosk/activate` succeeded (200/201)
-4. But kiosk never received the response
+### Server Config Fixes
+- ✅ **Dynamic config values** — `activate()` and `checkActivation()` now use device's actual DB values instead of hardcoded defaults
+- ✅ **Heartbeat `allowed_clock_methods`** — fixed JSON string vs array mismatch
+- ✅ **Default `allowed_clock_methods`** — changed from `['face']` to `['face', 'pin']` when null/empty
+- ✅ **Kiosk permissions** — added `view/create/edit/delete_kiosk_device` and `device_registration` to `hr_manager` and `hr_officer` roles
 
-**Root Cause Analysis:**
-- The activation request reaches the server and succeeds
-- The server marks `activation_code_used = true` and returns token + config
-- The response doesn't reach the kiosk (network timeout via `adb reverse`)
-- The kiosk retries with the same code → "already used"
-- This is a **race condition** caused by unstable `adb reverse` over USB
+### Kiosk App (Android)
+- ✅ **`allowedClockMethods` enforcement** — camera hidden when face disabled, PIN auto-shown
+- ✅ **`NotRecognizedOverlay`** — "Use PIN" button hidden when PIN not allowed
+- ✅ **Hint text** — adapts to available clock methods
+- ✅ **Client-side defaults** — `allowedClockMethods` defaults to `["face", "pin"]`
 
-**What's Been Tried:**
-- Reset `adb reverse tcp:8000 tcp:8000` multiple times
-- Reset activation code (`activation_code_used = false, status = 'pending'`)
-- Rebuilt and reinstalled kiosk APK
-- Issue persists intermittently
+### Deployment
+- ✅ **Staging server** — `https://agriwatts-demo.quickerfaster.com` with cPanel auto-deploy
+- ✅ **`.cpanel.yml`** — set to `staging` environment
+- ✅ **`worker.sh`** — staging path active
+- ✅ **`.gitignore`** — Android build artifacts excluded (730MB saved)
+- ✅ **Git push** — clean commits without APK files
 
-**Possible Causes to Investigate:**
-1. `adb reverse` connection drops during activation (USB cable issue)
-2. Kiosk HTTP client timeout too short for activation response
-3. `php artisan serve` single-threaded — can't handle concurrent requests well
-4. Employee sync (`GET /api/kiosk/employees`) takes 19-26 seconds — may timeout on kiosk
-5. The `HostHeaderInterceptor` in `RetrofitClient` may interfere with activation response
-
-**Files to Check:**
-- `android-kiosk/app/src/main/java/com/widelyhr/kiosk/ui/admin/ActivationViewModel.kt` — activation logic
-- `android-kiosk/app/src/main/java/com/widelyhr/kiosk/data/network/RetrofitClient.kt` — HTTP client config
-- `app/Modules/Attendance/Http/Controllers/KioskController.php` — `activate()` method
-- `app/Modules/Attendance/Models/KioskDevice.php` — model
+### Known Limitations
+- ⚠️ **`allowedClockMethods` heartbeat delivery** — server config changes for allowed clock methods don't reliably reach the kiosk via heartbeat (other fields like `face_match_threshold` and `require_geofence` work correctly)
+- ⚠️ **Field hidden from UI** — `allowed_clock_methods` hidden from kiosk device form until heartbeat delivery is fixed
 
 ---
 
@@ -249,7 +245,7 @@ curl -s -X POST http://localhost:8000/api/kiosk/heartbeat -H "Authorization: Bea
 |-------|-----|
 | "Unable to resolve host" | `adb reverse tcp:8000 tcp:8000` (lost on USB reconnect) |
 | "Failed to connect to localhost" | Server not running or adb reverse lost |
-| Activation "network error" then "already used" | Reset code (see above), ensure stable USB |
+| Activation "network error" then "already used" | Server is now idempotent — same device retry returns existing token |
 | Config changes not appearing | Clear model config cache (see above) |
 | Field not on form | Must be in a `fieldGroup` in the Data config |
 | Old API URL used | Build fresh Retrofit, don't rely on Hilt singleton |
@@ -257,20 +253,31 @@ curl -s -X POST http://localhost:8000/api/kiosk/heartbeat -H "Authorization: Bea
 | Heartbeat not firing | KioskViewModel only active on kiosk screen; fires immediately then every 60s |
 | Settings not updating from heartbeat | SettingsViewModel must use `.collect {}` not `.first()` |
 | `adb` command not found in VS Code terminal | Use full path: `~/Library/Android/sdk/platform-tools/adb` |
+| URL without `http://` crashes OkHttp | Auto-prepend `https://` in `saveBaseUrl()` and `RetrofitClient` |
+| Android blocks cleartext to LAN IP | Add IP to `network_security_config.xml` cleartext domains |
+| `allowed_clock_methods` not updating via heartbeat | Server sends as JSON string instead of array — use `is_string() ? json_decode() :` pattern |
+| Git push blocked by large APK files | Added `android-*/app/build/` and `*.apk` to `.gitignore` |
 
 ---
 
-## Test Accounts
+## Test Accounts (Staging Server)
 
-| Email | Password | Employee | Profile Pic |
-|-------|----------|----------|-------------|
-| `employee@test.com` | `password` | EMPLOYEE-2026-00009 "Employee Number One" | ❌ |
-| `employee1@test.com` | `password` | EMPLOYEE-2026-00008 "Aminu Mohammed" | ✅ |
+| Email | Password | Role |
+|-------|----------|------|
+| `admin@example.com` | `password` | Super Admin |
+| `admin@test.com` | `password` | Admin |
+| `company.admin@example.com` | `password` | Company Admin |
+| `superadmin@quickerfaster.com` | `ChangeMe@12345` | Super Admin |
+| `gmadmin@agriwatts.ng` | `Test@12345` | Company Admin |
+
+> Note: `employee@test.com` / `employee1@test.com` were local-only accounts. The staging server has 5,000 seeded employees but they don't have user accounts. Create employees with user accounts via the admin panel.
 
 ---
 
 ## Access URLs
-- Web Admin: `http://hr-consuming-app.test/login`
+- **Staging:** `https://agriwatts-demo.quickerfaster.com/login`
+- **Production:** `https://agriwatts.quickerfaster.com/login` (when ready)
+- **Final:** `https://widelyhr.com` (when domain is ready)
 - Kiosk Devices: `/attendance/kiosk-devices`
 - Device Registrations: `/attendance/device-registrations`
 - Kiosk Reports: `/attendance/dashboard-kiosk-reports`
