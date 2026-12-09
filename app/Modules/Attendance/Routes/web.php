@@ -77,6 +77,11 @@ Route::middleware(['web', 'auth'])->group(function () {
         return view('attendance::kiosk-qr');
     })->name('attendance.kiosk-devices.qr');
 
+    // Third-Party Biometric Device management
+    Route::get('/attendance/third-party-devices', function () {
+        return view('attendance::third-party-devices');
+    })->name('attendance.third-party-devices');
+
     // Kiosk & Clock App Reports dashboard
     Route::get('/attendance/dashboard-kiosk-reports', function () {
         return view('attendance::dashboard-kiosk-reports');

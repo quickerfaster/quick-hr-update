@@ -104,6 +104,7 @@ class HrRoleSeeder extends Seeder
             'view_kiosk_device', 'create_kiosk_device', 'edit_kiosk_device', 'delete_kiosk_device',
             'view_device_registration', 'create_device_registration', 'edit_device_registration', 'delete_device_registration',
             'view_dashboard_kiosk_reports',
+            'view_third_party_device', 'create_third_party_device', 'edit_third_party_device', 'delete_third_party_device',
 
             // Leave Module
             'view_leave_request', 'create_leave_request', 'edit_leave_request', 'delete_leave_request',
@@ -180,6 +181,7 @@ class HrRoleSeeder extends Seeder
             'view_kiosk_device', 'create_kiosk_device', 'edit_kiosk_device',
             'view_device_registration', 'create_device_registration', 'edit_device_registration',
             'view_dashboard_kiosk_reports',
+            'view_third_party_device', 'create_third_party_device', 'edit_third_party_device',
 
             // Leave Module (view + manage)
             'view_leave_request', 'create_leave_request', 'edit_leave_request',

@@ -120,6 +120,15 @@ return [
                 'order' => 3,
                 'page_title' => NULL,
             ],
+            [
+                'key' => 'third_party_device',
+                'label' => 'Third-Party Devices',
+                'icon' => 'fas fa-fingerprint',
+                'route' => '/attendance/third-party-devices',
+                'permission' => 'view_third_party_device',
+                'order' => 4,
+                'page_title' => NULL,
+            ],
         ],
         'scheduling' => [
             [
