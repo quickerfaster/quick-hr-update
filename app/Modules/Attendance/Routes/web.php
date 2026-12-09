@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Modules\Attendance\Http\Controllers\ClockEventController;
 use App\Modules\Attendance\Http\Controllers\KioskController;
 use App\Modules\Attendance\Http\Controllers\ClockAppController;
+use App\Modules\Attendance\Http\Controllers\DeviceIngestionController;
 
 // Clock Event API routes (token authenticated via Bearer token in controller)
 Route::post('/api/clock-events', [ClockEventController::class, 'store'])
@@ -30,6 +31,18 @@ Route::post('/api/kiosk/pin-verify', [KioskController::class, 'pinVerify'])
 
 Route::post('/api/kiosk/set-pin', [KioskController::class, 'setPin'])
     ->name('kiosk.set-pin');
+
+// Third-Party Biometric Device Ingestion (no auth middleware — devices authenticate via api_key)
+Route::prefix('api/devices')->group(function () {
+    // ZKTeco ADMS / ICLOCK push (handles GET handshake + POST punch data)
+    Route::match(['get', 'post'], '/zkteco/iclock/cdata', [DeviceIngestionController::class, 'zktecoIclockCdata']);
+
+    // Hikvision ISAPI HTTP Listening event push
+    Route::post('/hikvision/events', [DeviceIngestionController::class, 'hikvisionEvents']);
+
+    // Generic batch ingestion (for local sync agent — Phase 3)
+    Route::post('/ingest/batch', [DeviceIngestionController::class, 'batchIngest']);
+});
 
 // Clock App API routes (token-authenticated via Sanctum)
 Route::post('/api/auth/login', [ClockAppController::class, 'login'])

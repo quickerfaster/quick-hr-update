@@ -1,0 +1,28 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('device_company_assignments', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('third_party_device_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('company_id')->constrained('companies')->cascadeOnDelete();
+            $table->string('pin_range_start')->nullable(); // e.g., '1000' — Company A gets PINs 1000-1999
+            $table->string('pin_range_end')->nullable();   // e.g., '1999'
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+
+            $table->unique(['third_party_device_id', 'company_id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('device_company_assignments');
+    }
+};
