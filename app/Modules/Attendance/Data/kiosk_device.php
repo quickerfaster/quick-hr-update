@@ -141,6 +141,7 @@ return [
             '8' => 'config_version',
             '9' => 'created_at',
             '10' => 'updated_at',
+            '11' => 'allowed_clock_methods',
         ],
         'onEditForm' => [
             '0' => 'activation_code',
@@ -155,6 +156,7 @@ return [
             '9' => 'config_version',
             '10' => 'created_at',
             '11' => 'updated_at',
+            '12' => 'allowed_clock_methods',
         ],
         'onQuery' => [],
     ],
@@ -208,7 +210,7 @@ return [
             'title' => 'Configuration',
             'groupType' => 'admin',
             'icon' => 'fas fa-cog',
-            'fields' => ['require_geofence', 'allowed_clock_methods', 'face_match_threshold', 'sync_interval_minutes', 'kiosk_mode'],
+            'fields' => ['require_geofence', 'face_match_threshold', 'sync_interval_minutes', 'kiosk_mode'],
         ],
     ],
     'switchViews' => [
