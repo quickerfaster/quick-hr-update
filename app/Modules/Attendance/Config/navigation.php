@@ -17,7 +17,7 @@ return [
             'order' => 500,
             'roles' => ['*'],
             'route' => NULL,
-            'url' => 'attendance/kiosk-devices',
+            'url' => 'attendance/dashboard-kiosk-reports',
         ],
         'time' => [
             'label' => 'Time',
@@ -94,12 +94,21 @@ return [
         ],
         'devices' => [
             [
+                'key' => 'kiosk_reports',
+                'label' => 'Overview',
+                'icon' => 'fas fa-chart-bar',
+                'route' => '/attendance/dashboard-kiosk-reports',
+                'permission' => 'view_dashboard_kiosk_reports',
+                'order' => 1,
+                'page_title' => NULL,
+            ],
+            [
                 'key' => 'kiosk_device',
                 'label' => 'Kiosk Devices',
                 'icon' => 'fas fa-tablet-alt',
                 'route' => '/attendance/kiosk-devices',
                 'permission' => 'view_kiosk_device',
-                'order' => 1,
+                'order' => 2,
                 'page_title' => NULL,
             ],
             [
@@ -108,15 +117,6 @@ return [
                 'icon' => 'fas fa-mobile-alt',
                 'route' => '/attendance/device-registrations',
                 'permission' => 'view_device_registration',
-                'order' => 2,
-                'page_title' => NULL,
-            ],
-            [
-                'key' => 'kiosk_reports',
-                'label' => 'Kiosk Reports',
-                'icon' => 'fas fa-chart-pie',
-                'route' => '/attendance/dashboard-kiosk-reports',
-                'permission' => 'view_dashboard_kiosk_reports',
                 'order' => 3,
                 'page_title' => NULL,
             ],
