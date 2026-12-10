@@ -1,32 +1,24 @@
 package com.widelyhr.clock.ui.ess
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.compose.foundation.background
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.widelyhr.clock.data.repository.SettingsRepository
+import androidx.core.net.toUri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,6 +33,27 @@ fun MainScreenWithEss(
     LaunchedEffect(Unit) {
         settingsRepository?.let {
             baseUrl = it.getBaseUrl()
+        }
+    }
+
+    val context = LocalContext.current
+
+    // Launch Chrome Custom Tab when ESS tab is selected
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1 && baseUrl.isNotBlank()) {
+            // Reset to Clock tab so returning to app shows clock
+            selectedTab = 0
+            // Open ESS in Chrome Custom Tab
+            val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+            val essUrl = "${normalized}hr/my-portal"
+
+            val builder = CustomTabsIntent.Builder()
+            builder.setShowTitle(true)
+            builder.setInstantAppsEnabled(true)
+            builder.setToolbarColor(0xFF1565C0.toInt()) // Blue 800
+
+            val customTabsIntent = builder.build()
+            customTabsIntent.launchUrl(context, essUrl.toUri())
         }
     }
 
@@ -71,157 +84,81 @@ fun MainScreenWithEss(
                     )
                 }
                 1 -> {
-                    EssWebView(
-                        baseUrl = baseUrl,
-                        settingsRepository = settingsRepository
-                    )
+                    // ESS tab — shown briefly while Chrome Custom Tab launches,
+                    // or if base URL is not configured
+                    EssPlaceholder(baseUrl = baseUrl)
                 }
             }
         }
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun EssWebView(
-    baseUrl: String,
-    settingsRepository: SettingsRepository?
-) {
-    var token by remember { mutableStateOf("") }
-    var showBanner by remember { mutableStateOf(true) }
+fun EssPlaceholder(baseUrl: String) {
     val context = LocalContext.current
 
-    LaunchedEffect(Unit) {
-        settingsRepository?.let {
-            token = it.getAuthToken()
-        }
-    }
-
-    val essUrl = if (baseUrl.isNotBlank()) {
-        val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
-        "${normalized}hr/my-portal"
-    } else ""
-
-    if (essUrl.isBlank()) {
-        Box(modifier = Modifier.fillMaxSize()) {
+    if (baseUrl.isBlank()) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
-                text = "Server URL not configured",
-                modifier = Modifier.padding(16.dp)
+                text = "Server URL not configured.\nPlease set up your server URL in Settings.",
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(32.dp)
             )
         }
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Prominent "Open in Browser" banner
-        if (showBanner) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Default.PhoneAndroid,
-                        contentDescription = null,
-                        modifier = Modifier.size(32.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "ESS Portal",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "For the best experience with all features,\nopen the ESS Portal in your browser.",
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(essUrl))
-                            context.startActivity(intent)
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Icon(
-                            Icons.Default.OpenInBrowser,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open in Browser")
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TextButton(
-                        onClick = { showBanner = false }
-                    ) {
-                        Text(
-                            "Continue in app (limited)",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-                        )
-                    }
-                }
+    val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+    val essUrl = "${normalized}hr/my-portal"
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            Icons.Default.OpenInBrowser,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "ESS Portal",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Opening in your browser...",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(
+            onClick = {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(essUrl))
+                context.startActivity(intent)
             }
+        ) {
+            Icon(
+                Icons.Default.OpenInBrowser,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Open in Browser")
         }
-
-        // WebView for basic content
-        AndroidView(
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {
-                        WebView.setWebContentsDebuggingEnabled(true)
-                    }
-
-                    settings.apply {
-                        javaScriptEnabled = true
-                        domStorageEnabled = true
-                        allowFileAccess = false
-                        mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                        loadWithOverviewMode = true
-                        useWideViewPort = true
-                        builtInZoomControls = true
-                        displayZoomControls = false
-                        userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.102 Mobile Safari/537.36 WidelyHR-ClockApp/1.0"
-                    }
-
-                    addJavascriptInterface(object {
-                        @JavascriptInterface
-                        fun getAuthToken(): String = token
-                    }, "WidelyHR")
-
-                    webChromeClient = WebChromeClient()
-
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(view: WebView, url: String) {
-                            super.onPageFinished(view, url)
-                            view.evaluateJavascript("""
-                                localStorage.setItem('auth_token', '${token}');
-                            """.trimIndent(), null)
-                        }
-                    }
-
-                    loadUrl(essUrl)
-                }
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .weight(1f)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Tap if it doesn't open automatically",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         )
     }
 }

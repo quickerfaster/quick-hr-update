@@ -120,4 +120,7 @@ dependencies {
 
     // Core
     implementation("androidx.core:core-ktx:1.15.0")
+
+    // Chrome Custom Tabs (ESS portal — full browser rendering in-app)
+    implementation("androidx.browser:browser:1.8.0")
 }
