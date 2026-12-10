@@ -90,6 +90,9 @@ Route::get('/', function () {
 // Signup
 Route::get('/signup', \App\Http\Livewire\SignupWizard::class)->name('signup');
 
+// Onboarding (post-signup setup wizard)
+Route::get('/onboarding', \App\Http\Livewire\OnboardingWizard::class)->name('onboarding');
+
 // Payment Webhooks (no CSRF protection — external service calls these)
 Route::post('/webhooks/paystack', [\App\Http\Controllers\PaymentWebhookController::class, 'paystack'])
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);

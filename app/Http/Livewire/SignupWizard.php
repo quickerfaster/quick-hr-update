@@ -8,7 +8,7 @@ use Livewire\Component;
 /**
  * Multi-step signup wizard for new clients.
  *
- * Step 1: Choose a plan
+ * Step 1: Choose a plan (with 14-day free trial)
  * Step 2: Company details
  * Step 3: Admin account
  * Step 4: Review & submit
@@ -17,6 +17,7 @@ class SignupWizard extends Component
 {
     public int $step = 1;
     public ?int $planId = null;
+    public int $trialDays = 14;
 
     // Company
     public string $companyName = '';

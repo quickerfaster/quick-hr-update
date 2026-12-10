@@ -16,7 +16,11 @@
 
             {{-- Step 1: Choose Plan --}}
             @if ($step === 1)
-                <h5 class="card-title mb-4">Choose Your Plan</h5>
+                <h5 class="card-title mb-2">Choose Your Plan</h5>
+                <p class="text-muted small mb-4">
+                    <i class="fas fa-gift text-success me-1"></i>
+                    All plans include a <strong>{{ $trialDays }}-day free trial</strong>. No credit card required.
+                </p>
                 <div class="row g-3">
                     @foreach ($plans as $plan)
                         <div class="col-md-4">
