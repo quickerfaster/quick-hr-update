@@ -301,6 +301,24 @@ return [
             'employee_relation'  => 'employee',
             'leave_type_relation'=> 'leaveType',
         ],
+        /*
+         * ─── Download Apps ─────────────────────────────────────
+         */
+        [
+            'type'        => 'action_card',
+            'title'       => 'Download Mobile Apps',
+            'description' => 'Clock in/out from your phone with GPS location tracking.',
+            'icon'        => 'fas fa-mobile-alt',
+            'width'       => 12,
+            'actions'     => [
+                [
+                    'label' => 'Download Clock App',
+                    'url'   => '#clock-app-download',
+                    'icon'  => 'fas fa-download',
+                    'style' => 'primary',
+                ],
+            ],
+        ],
     ],
     'roles'       => ['employee', 'manager'],
     'layout'      => [
