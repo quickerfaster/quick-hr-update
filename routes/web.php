@@ -84,7 +84,7 @@ Route::get('/debug/attendance-pipeline', function () {
 // ═══════════════════════════════════════════════════════════════
 
 Route::get('/', function () {
-    return view('welcome');
+    return view('landing');
 });
 
 // Clock App QR Setup — shows QR code encoding the server URL
