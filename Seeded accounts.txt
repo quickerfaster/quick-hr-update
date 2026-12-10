@@ -1,0 +1,10 @@
+Email	Password	Role
+admin@example.com	password	Super Admin
+admin@test.com	password	Admin
+company.admin@example.com	password	Company Admin
+admin@softui.com	secret	Member
+superadmin@quickerfaster.com	ChangeMe@12345	Super Admin
+gmadmin@agriwatts.ng	Test@12345	Company Admin
+
+
+fix: heartbeat allowed_clock_methods sent as string instead of array — causes JsonSyntaxException on kiosk
