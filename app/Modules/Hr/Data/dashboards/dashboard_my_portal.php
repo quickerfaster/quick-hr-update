@@ -313,7 +313,7 @@ return [
             'actions'     => [
                 [
                     'label' => 'Download Clock App',
-                    'url'   => '#clock-app-download',
+                    'url'   => '/downloads/widelyhr-clock-app.apk',
                     'icon'  => 'fas fa-download',
                     'style' => 'primary',
                 ],

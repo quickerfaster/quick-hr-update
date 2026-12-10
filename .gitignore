@@ -43,3 +43,4 @@ android-clock-app/*.apk
 android-clock-app/*.aab
 *.apk
 *.aab
+public/downloads/*.apk
