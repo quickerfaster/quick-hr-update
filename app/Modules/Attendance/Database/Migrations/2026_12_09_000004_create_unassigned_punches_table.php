@@ -8,6 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('unassigned_punches')) {
+            return;
+        }
         Schema::create('unassigned_punches', function (Blueprint $table) {
             $table->id();
             $table->foreignId('third_party_device_id')->constrained()->cascadeOnDelete();

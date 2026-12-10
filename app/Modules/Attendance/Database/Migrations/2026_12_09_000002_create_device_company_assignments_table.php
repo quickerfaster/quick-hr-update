@@ -8,6 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('device_company_assignments')) {
+            return;
+        }
         Schema::create('device_company_assignments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('third_party_device_id')->constrained()->cascadeOnDelete();

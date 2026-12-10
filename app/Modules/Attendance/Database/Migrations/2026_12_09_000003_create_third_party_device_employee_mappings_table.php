@@ -8,6 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('third_party_device_employee_mappings')) {
+            return;
+        }
         Schema::create('third_party_device_employee_mappings', function (Blueprint $table) {
             $table->id();
             $table->foreignId('third_party_device_id')->constrained()->cascadeOnDelete();

@@ -8,6 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('third_party_devices')) {
+            return;
+        }
         Schema::create('third_party_devices', function (Blueprint $table) {
             $table->id();
             $table->string('device_type');              // 'zkteco', 'hikvision', 'des'
