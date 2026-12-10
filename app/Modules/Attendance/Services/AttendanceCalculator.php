@@ -542,10 +542,11 @@ class AttendanceCalculator
         // flagged for HR review. Overtime, lateness, and break deductions
         // are NOT applied without a policy.
         if ($policyMissing) {
-            $result['status'] = 'present';
+            $result['status'] = 'present_no_policy';
             $result['total_hours'] = $actualWorkedHours;
             $result['regular_hours'] = $actualWorkedHours;
             $result['needs_review'] = true;
+            $result['calculation_method'] = 'basic_no_policy';
             $result['breakdown']['warning'] = '⚠️ No attendance policy assigned — basic calculation only. Overtime, lateness, and break deductions not applied. Please create an attendance policy.';
             return $result;
         }

@@ -137,7 +137,8 @@ return [
       'label' => 'Attendance Status',
       'validation' => 'required',
       'options' => [
-        'present' => 'Present',
+        'present' => '✅ Present',
+        'present_no_policy' => '⚠️ Present (No Policy)',
         'absent' => 'Absent',
         'late' => 'Late Arrival',
         'early_departure' => 'Early Departure',
@@ -342,6 +343,7 @@ return [
       'validation' => 'nullable|string',
       'options' => [
         'auto' => 'Automated from Clock Events',
+        'basic_no_policy' => '⚠️ Basic (No Policy)',
         'manual' => 'Manually Entered',
         'adjusted' => 'Manually Adjusted',
       ],
@@ -506,6 +508,8 @@ return [
     '5' => 'net_hours',
     '6' => 'is_approved',
     '7' => 'needs_review',
+    '8' => 'calculation_method',
+    '9' => 'notes',
   ],
   'addRoutes' => false,
   'dispatchEvents' => false,
