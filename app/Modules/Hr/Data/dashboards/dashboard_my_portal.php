@@ -307,7 +307,7 @@ return [
         [
             'type'        => 'action_card',
             'title'       => 'Download Clock App',
-            'description' => '1. Download & install the APK → 2. Open app → 3. Enter this server URL → 4. Login with your employee number & password.',
+            'description' => '1. Download & install the APK → 2. Open the app → 3. Enter the web address from your browser\'s address bar → 4. Login with your employee number & password.',
             'icon'        => 'fas fa-mobile-alt',
             'width'       => 12,
             'actions'     => [
