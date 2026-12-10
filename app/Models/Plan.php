@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Plan extends Model
+{
+    protected $fillable = [
+        'name', 'slug', 'description',
+        'price_monthly', 'price_yearly',
+        'features', 'max_companies', 'max_employees',
+        'has_payroll', 'has_biometric', 'has_kiosk',
+        'is_active', 'sort_order',
+    ];
+
+    protected $casts = [
+        'features' => 'json',
+        'price_monthly' => 'decimal:2',
+        'price_yearly' => 'decimal:2',
+        'is_active' => 'boolean',
+        'has_payroll' => 'boolean',
+        'has_biometric' => 'boolean',
+        'has_kiosk' => 'boolean',
+    ];
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+
+    public function scopeOrdered($query)
+    {
+        return $query->orderBy('sort_order');
+    }
+
+    public function formattedMonthlyPrice(): string
+    {
+        if ($this->price_monthly == 0) {
+            return 'Free';
+        }
+        return '₦' . number_format($this->price_monthly);
+    }
+
+    public function featureList(): array
+    {
+        return $this->features ?? [];
+    }
+}

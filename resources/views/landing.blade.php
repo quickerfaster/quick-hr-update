@@ -92,8 +92,8 @@
         <h1>HR & Payroll Made Simple</h1>
         <p class="lead mb-4">Attendance tracking, leave management, payroll processing, and employee self-service — all in one platform built for Nigerian businesses.</p>
         <div class="mt-4">
-            <a href="#pricing" class="btn btn-accent btn-lg me-3">View Plans</a>
-            <a href="#contact" class="btn btn-outline-light btn-lg">Contact Sales</a>
+            <a href="/signup" class="btn btn-accent btn-lg me-3">Get Started Free</a>
+            <a href="#pricing" class="btn btn-outline-light btn-lg">View Plans</a>
         </div>
     </div>
 </section>
@@ -158,7 +158,7 @@
                         <li><i class="fas fa-check"></i> 1 Company</li>
                         <li><i class="fas fa-check"></i> Email Support</li>
                     </ul>
-                    <a href="#contact" class="btn btn-outline-primary w-100 mt-3">Get Started</a>
+                    <a href="/signup" class="btn btn-outline-primary w-100 mt-3">Get Started</a>
                 </div>
             </div>
             <!-- Professional -->
@@ -177,7 +177,7 @@
                         <li><i class="fas fa-check"></i> Up to 5 Companies</li>
                         <li><i class="fas fa-check"></i> Priority Support</li>
                     </ul>
-                    <a href="#contact" class="btn btn-primary w-100 mt-3">Get Started</a>
+                    <a href="/signup" class="btn btn-primary w-100 mt-3">Get Started</a>
                 </div>
             </div>
             <!-- Enterprise -->

@@ -87,6 +87,9 @@ Route::get('/', function () {
     return view('landing');
 });
 
+// Signup
+Route::get('/signup', \App\Http\Livewire\SignupWizard::class)->name('signup');
+
 // Clock App QR Setup — shows QR code encoding the server URL
 // so employees can scan to auto-configure the app
 Route::get('/clock-app-setup', function () {
