@@ -4,7 +4,9 @@
 
 The Attendance module allows employees to record their working time (clock in/out), report unplanned absences, and administrators to manage attendance policies, shifts, work patterns, locations, and geofencing rules.
 
-> **New**: [Absence Report Guide](absence-report.md) — how to quickly notify your manager of an unplanned absence (sickness, emergency, personal matter, or official assignment).
+> **New**: [Absence Report Guide](absence-report.md) — how to quickly notify your manager of an unplanned absence
+> **See also**: [Devices Guide](../devices/README.md) — Kiosk, Clock App, and Third-Party Biometric devices
+> **See also**: [Clock App Guide](../clock-app/README.md) — personal phone clock-in/out app
 
 ---
 
@@ -60,6 +62,17 @@ If you clock in before midnight and clock out after, the system tracks the sessi
 ---
 
 ## For Administrators (HR Role)
+
+### Attendance Without a Policy
+
+If an employee clocks in but no attendance policy is assigned to them, the system still records their attendance with a **basic calculation**:
+
+- Status shows: **⚠️ Present (No Policy)**
+- Calculation method: **⚠️ Basic (No Policy)**
+- The record is flagged **Needs Review**
+- A warning note explains: "No attendance policy assigned — basic calculation only. Overtime, lateness, and break deductions not applied."
+
+**To fix this:** Create an attendance policy in **Policies → Attendance Policies** and assign it to the employee, their department, or their shift. Once a policy is assigned, future attendance records will use the full calculation with overtime, lateness, and break rules.
 
 ### Clock Events Log
 

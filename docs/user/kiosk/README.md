@@ -4,6 +4,9 @@
 
 The WidelyHR Kiosk App is an Android application that runs on a dedicated tablet/device at office entrances. Employees clock in and out using **face recognition** or a **PIN code**. The app works offline — clock events are stored locally and synced to the server when connectivity is available.
 
+> **See also:** [Devices Guide](../devices/README.md) — overview of all device types (Kiosk, Clock App, Third-Party Biometric)
+> **See also:** [Clock App Guide](../clock-app/README.md) — personal phone clock-in/out app
+
 ---
 
 ## For Employees
@@ -37,7 +40,19 @@ If no one uses the kiosk for 60 seconds, an **idle screen** appears showing the 
 
 ## For Administrators
 
-### Accessing Settings
+### Web-Based Kiosk Management
+
+Kiosk devices can be managed from the web admin panel at **Devices → Kiosk Devices**:
+
+- **Create new kiosk records** — generates activation codes
+- **Configure settings** — geofence, clock methods, face match threshold, sync interval
+- **Monitor health** — battery level, storage, last seen, app version
+- **Suspend/Decommission** — remotely disable a kiosk
+- **View QR code** — for easy activation on the tablet
+
+See the [Devices Guide](../devices/README.md) for full details.
+
+### Accessing Settings (On the Kiosk Tablet)
 
 Tap the **⚙️ gear icon** at the bottom of the kiosk screen to open Settings.
 
