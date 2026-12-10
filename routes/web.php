@@ -90,6 +90,10 @@ Route::get('/', function () {
 // Signup
 Route::get('/signup', \App\Http\Livewire\SignupWizard::class)->name('signup');
 
+// Payment Webhooks (no CSRF protection — external service calls these)
+Route::post('/webhooks/paystack', [\App\Http\Controllers\PaymentWebhookController::class, 'paystack'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
 // Clock App QR Setup — shows QR code encoding the server URL
 // so employees can scan to auto-configure the app
 Route::get('/clock-app-setup', function () {
