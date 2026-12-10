@@ -41,7 +41,7 @@ deployment:
 
     # Copy repository files to deployment path
     - /bin/echo "Copying files to deployment path..." >> $LOGFILE
-    - /bin/sh -c 'cd "$REPOPATH" && /bin/cp -a $(/bin/ls -A | grep -vE "^(\.git|\.env|\.cpanel\.yml)$") "$DEPLOYPATH"' >> $LOGFILE 2>&1
+    - /bin/sh -c 'cd "$REPOPATH" && /bin/cp -a $(/bin/ls -A | grep -vE "^(\.git|\.env|\.cpanel\.yml)$") "$DEPLOYPATH" 2>/dev/null || true' >> $LOGFILE 2>&1
 
     # Ensure Laravel storage and cache directories exist and are writable
     - /bin/echo "Ensuring Laravel storage and cache folders exist..." >> $LOGFILE
