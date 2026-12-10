@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'title' => 'Kiosk & Clock App Reports',
-    'description' => 'Device-level clock-in/out activity, method breakdown, and kiosk health',
+    'title' => 'Devices Overview',
+    'description' => 'Kiosk devices, clock app registrations, third-party biometric devices, and clock-in/out activity',
     'widgets' => [
         0 => [
             'type' => 'stat',
