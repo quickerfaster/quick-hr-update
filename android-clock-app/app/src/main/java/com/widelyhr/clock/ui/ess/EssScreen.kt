@@ -7,16 +7,22 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -82,6 +88,7 @@ fun EssWebView(
     settingsRepository: SettingsRepository?
 ) {
     var token by remember { mutableStateOf("") }
+    var showBanner by remember { mutableStateOf(true) }
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
@@ -106,34 +113,77 @@ fun EssWebView(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // "Open in Browser" fallback button
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.End
-        ) {
-            TextButton(
-                onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(essUrl))
-                    context.startActivity(intent)
-                }
+        // Prominent "Open in Browser" banner
+        if (showBanner) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(
-                    Icons.Default.OpenInBrowser,
-                    contentDescription = "Open in browser",
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Open in Browser", fontSize = 12.sp)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        Icons.Default.PhoneAndroid,
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "ESS Portal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "For the best experience with all features,\nopen the ESS Portal in your browser.",
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(essUrl))
+                            context.startActivity(intent)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Icon(
+                            Icons.Default.OpenInBrowser,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Open in Browser")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(
+                        onClick = { showBanner = false }
+                    ) {
+                        Text(
+                            "Continue in app (limited)",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                        )
+                    }
+                }
             }
         }
 
-        // WebView
+        // WebView for basic content
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).apply {
-                    // Enable remote debugging (Chrome DevTools via chrome://inspect)
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {
                         WebView.setWebContentsDebuggingEnabled(true)
                     }
@@ -142,14 +192,11 @@ fun EssWebView(
                         javaScriptEnabled = true
                         domStorageEnabled = true
                         allowFileAccess = false
-                        // Allow mixed content (HTTPS site loading HTTP resources)
                         mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                        // Improve rendering
                         loadWithOverviewMode = true
                         useWideViewPort = true
                         builtInZoomControls = true
                         displayZoomControls = false
-                        // Set modern Chrome Mobile User-Agent for better server-side mobile detection
                         userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.102 Mobile Safari/537.36 WidelyHR-ClockApp/1.0"
                     }
 
@@ -158,18 +205,11 @@ fun EssWebView(
                         fun getAuthToken(): String = token
                     }, "WidelyHR")
 
-                    // WebChromeClient — required for alert(), confirm(), file choosers,
-                    // and proper rendering of dropdowns/offcanvas/drawers
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onReceivedTitle(view: WebView, title: String) {
-                            super.onReceivedTitle(view, title)
-                        }
-                    }
+                    webChromeClient = WebChromeClient()
 
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, url: String) {
                             super.onPageFinished(view, url)
-                            // Inject token into localStorage
                             view.evaluateJavascript("""
                                 localStorage.setItem('auth_token', '${token}');
                             """.trimIndent(), null)
