@@ -2,6 +2,7 @@
 
 return [
   'model' => 'App\Modules\Attendance\Models\ClockEvent',
+  'defaultSort' => ['field' => 'timestamp', 'direction' => 'desc'],
   'fieldDefinitions' => [
     'employee_id' => [
       'display' => 'inline',

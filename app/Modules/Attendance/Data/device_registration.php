@@ -1,7 +1,8 @@
 <?php
 
 return [
-    'model' => 'App\Modules\Attendance\Models\DeviceRegistration',
+  'model' => 'App\Modules\Attendance\Models\DeviceRegistration',
+  'defaultSort' => ['field' => 'last_login_at', 'direction' => 'desc'],
 
     'fieldDefinitions' => [
         'device_id' => [

@@ -2,6 +2,7 @@
 
 return [
   'model' => 'App\Modules\Attendance\Models\Attendance',
+  'defaultSort' => ['field' => 'date', 'direction' => 'desc'],
   'fieldDefinitions' => [
     // ===== CORE IDENTITY =====
     'employee_id' => [

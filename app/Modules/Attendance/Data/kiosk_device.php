@@ -7,6 +7,7 @@
  */
 return [
     'model' => 'App\\Modules\\Attendance\\Models\\KioskDevice',
+    'defaultSort' => ['field' => 'last_seen_at', 'direction' => 'desc'],
     'fieldDefinitions' => [
         'activation_code' => [
             'display' => 'inline',

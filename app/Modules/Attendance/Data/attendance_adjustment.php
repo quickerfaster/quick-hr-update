@@ -2,6 +2,7 @@
 
 return [
   'model' => 'App\Modules\Attendance\Models\AttendanceAdjustment',
+  'defaultSort' => ['field' => 'created_at', 'direction' => 'desc'],
   'fieldDefinitions' => [
     'attendance_id' => [
       'display' => 'inline',

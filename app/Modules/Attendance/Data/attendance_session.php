@@ -2,6 +2,7 @@
 
 return [
   'model' => 'App\Modules\Attendance\Models\AttendanceSession',
+  'defaultSort' => ['field' => 'start_time', 'direction' => 'desc'],
   'fieldDefinitions' => [
     'attendance_id' => [
       'display' => 'inline',
