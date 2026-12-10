@@ -87,6 +87,12 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+// Clock App QR Setup — shows QR code encoding the server URL
+// so employees can scan to auto-configure the app
+Route::get('/clock-app-setup', function () {
+    return view('clock-app-setup');
+})->name('clock-app.setup');
+
 Route::get('/clear-cache', function () {
     \Illuminate\Support\Facades\Artisan::call('optimize:clear');
     return 'All caches cleared. <a href="/">Go to home</a>';

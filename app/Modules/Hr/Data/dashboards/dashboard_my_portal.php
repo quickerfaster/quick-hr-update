@@ -307,7 +307,7 @@ return [
         [
             'type'        => 'action_card',
             'title'       => 'Download Clock App',
-            'description' => '1. Download & install the APK → 2. Open the app → 3. Enter the web address from your browser\'s address bar → 4. Login with your employee number & password.',
+            'description' => '1. Download & install the APK → 2. Open the app → 3. Tap the QR icon next to "Server URL" → 4. Scan the QR code below → 5. Login.',
             'icon'        => 'fas fa-mobile-alt',
             'width'       => 12,
             'actions'     => [
@@ -316,6 +316,12 @@ return [
                     'url'   => '/downloads/widelyhr-clock-app.apk',
                     'icon'  => 'fas fa-download',
                     'style' => 'primary',
+                ],
+                [
+                    'label' => 'Open QR Setup Page',
+                    'url'   => '/clock-app-setup',
+                    'icon'  => 'fas fa-qrcode',
+                    'style' => 'outline-secondary',
                 ],
             ],
         ],
