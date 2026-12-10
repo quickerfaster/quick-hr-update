@@ -39,7 +39,7 @@ class SignupWizard extends Component
         return view('livewire.signup-wizard', [
             'plans' => $plans,
             'selectedPlan' => $selectedPlan,
-        ])->layout('layouts.guest');
+        ]);
     }
 
     public function selectPlan(int $planId): void

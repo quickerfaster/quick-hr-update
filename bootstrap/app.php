@@ -19,13 +19,6 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Modules\Hr\Http\Middleware\RedirectEssUsersFromAdminViews::class,
             \App\Modules\Attendance\Http\Middleware\SetUserTimezone::class,
         ]);
-
-        // Public pages that use Livewire — exclude from CSRF
-        $middleware->validateCsrfTokens(except: [
-            'signup',
-            'onboarding',
-            'livewire/update',
-        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

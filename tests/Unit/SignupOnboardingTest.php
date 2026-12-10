@@ -249,7 +249,7 @@ class SignupOnboardingTest extends TestCase
     {
         $content = file_get_contents(dirname(__DIR__, 2) . '/routes/web.php');
         $this->assertStringContainsString('/signup', $content);
-        $this->assertStringContainsString('SignupWizard', $content);
+        $this->assertStringContainsString("view('signup')", $content);
     }
 
     #[Test]
@@ -257,7 +257,7 @@ class SignupOnboardingTest extends TestCase
     {
         $content = file_get_contents(dirname(__DIR__, 2) . '/routes/web.php');
         $this->assertStringContainsString('/onboarding', $content);
-        $this->assertStringContainsString('OnboardingWizard', $content);
+        $this->assertStringContainsString("view('onboarding')", $content);
     }
 
     #[Test]

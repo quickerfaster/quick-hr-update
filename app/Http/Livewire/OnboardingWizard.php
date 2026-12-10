@@ -34,7 +34,7 @@ class OnboardingWizard extends Component
 
     public function render()
     {
-        return view('livewire.onboarding-wizard')->layout('layouts.guest');
+        return view('livewire.onboarding-wizard');
     }
 
     public function addDepartment(): void

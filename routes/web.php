@@ -88,10 +88,14 @@ Route::get('/', function () {
 });
 
 // Signup
-Route::get('/signup', \App\Http\Livewire\SignupWizard::class)->name('signup');
+Route::get('/signup', function () {
+    return view('signup');
+})->name('signup');
 
 // Onboarding (post-signup setup wizard)
-Route::get('/onboarding', \App\Http\Livewire\OnboardingWizard::class)->name('onboarding');
+Route::get('/onboarding', function () {
+    return view('onboarding');
+})->name('onboarding');
 
 // Payment Webhooks (no CSRF protection — external service calls these)
 Route::post('/webhooks/paystack', [\App\Http\Controllers\PaymentWebhookController::class, 'paystack'])
