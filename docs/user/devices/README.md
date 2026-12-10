@@ -12,6 +12,39 @@ WidelyHR supports three types of clocking devices. This guide explains each type
 
 ---
 
+## Quick Setup Guide
+
+### Kiosk App (Office Tablet)
+
+1. **Download** the APK from **Devices → Kiosk Devices** (click "Download Kiosk APK")
+2. **Install** the APK on the Android tablet (allow "Install from unknown sources" in Settings)
+3. **Create a kiosk record** in the SaaS: Devices → Kiosk Devices → Add
+4. **Activate** the kiosk:
+   - **Option A (Manual):** Type the 6-character activation code shown in the kiosk table
+   - **Option B (QR):** Tap "Scan QR" on the tablet, point at the QR code (click the QR icon on any kiosk row)
+5. The kiosk auto-downloads employees and is ready to use
+
+### Clock App (Employee Phone)
+
+1. **Download** the APK from **My Portal** (scroll to "Download Clock App" widget)
+2. **Install** the APK on your Android phone
+3. **Open** the app and enter your company's server URL (e.g., `acme.widelyhr.com`)
+4. **Login** with your employee number and password
+5. You're ready to clock in/out from the Clock tab
+
+### Third-Party Biometric Device (ZKTeco / Hikvision / DES)
+
+1. **Register** the device in **Devices → Third-Party Devices** → Add
+2. Copy the auto-generated **API Key** from the device record
+3. **Configure the device:**
+   - **ZKTeco:** Go to Cloud Server Settings on the device, enter the Server URL and API Key
+   - **Hikvision:** Go to Network → HTTP Listening, enter the webhook URL with `?sn=DEVICE_SERIAL&api_key=YOUR_KEY`
+   - **DES:** Same as ZKTeco if compatible (test with local agent if not)
+4. The device starts pushing punches — check **Last Seen** to confirm
+5. **Map employee PINs** so the system knows which device PIN belongs to which employee
+
+---
+
 ## Device Comparison
 
 | Feature | Kiosk App | Clock App | Third-Party (ZKTeco/Hikvision) |

@@ -306,13 +306,13 @@ return [
          */
         [
             'type'        => 'action_card',
-            'title'       => 'Download Mobile Apps',
-            'description' => 'Clock in/out from your phone with GPS location tracking.',
+            'title'       => 'Download Clock App',
+            'description' => '1. Download & install the APK → 2. Open app → 3. Enter server URL → 4. Login with your employee credentials.',
             'icon'        => 'fas fa-mobile-alt',
             'width'       => 12,
             'actions'     => [
                 [
-                    'label' => 'Download Clock App',
+                    'label' => 'Download for Android',
                     'url'   => '/downloads/widelyhr-clock-app.apk',
                     'icon'  => 'fas fa-download',
                     'style' => 'primary',
