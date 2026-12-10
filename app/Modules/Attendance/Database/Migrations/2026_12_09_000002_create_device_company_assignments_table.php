@@ -13,8 +13,8 @@ return new class extends Migration
         }
         Schema::create('device_company_assignments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('third_party_device_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('company_id')->constrained('companies')->cascadeOnDelete();
+            $table->foreignId('third_party_device_id')->constrained('third_party_devices', 'dca_device_fk')->cascadeOnDelete();
+            $table->foreignId('company_id')->constrained('companies', 'dca_company_fk')->cascadeOnDelete();
             $table->string('pin_range_start')->nullable(); // e.g., '1000' — Company A gets PINs 1000-1999
             $table->string('pin_range_end')->nullable();   // e.g., '1999'
             $table->boolean('is_active')->default(true);

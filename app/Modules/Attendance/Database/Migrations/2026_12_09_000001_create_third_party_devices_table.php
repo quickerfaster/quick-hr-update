@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('device_name')->nullable();   // user-friendly label
             $table->string('protocol');                  // 'iclock', 'isapi', 'isup', 'zkteco_tcp'
             $table->string('api_key', 64)->unique();     // device→server auth token
-            $table->foreignId('location_id')->nullable()->constrained('locations')->nullOnDelete();
+            $table->foreignId('location_id')->nullable()->constrained('locations', 'tpd_location_fk')->nullOnDelete();
             $table->string('status')->default('pending'); // pending, active, suspended, decommissioned
             $table->string('firmware_version')->nullable();
             $table->timestamp('last_seen_at')->nullable();
