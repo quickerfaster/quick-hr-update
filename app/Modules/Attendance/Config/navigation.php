@@ -100,7 +100,7 @@ return [
                 'route' => '/attendance/dashboard-kiosk-reports',
                 'permission' => 'view_dashboard_kiosk_reports',
                 'order' => 1,
-                'page_title' => NULL,
+                'page_title' => 'Devices Overview',
             ],
             [
                 'key' => 'kiosk_device',
