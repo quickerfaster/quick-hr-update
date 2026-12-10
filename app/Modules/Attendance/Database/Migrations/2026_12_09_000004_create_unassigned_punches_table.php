@@ -13,7 +13,7 @@ return new class extends Migration
         }
         Schema::create('unassigned_punches', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('third_party_device_id')->constrained('third_party_devices', 'up_device_fk')->cascadeOnDelete();
+            $table->foreignId('third_party_device_id')->constrained('third_party_devices', indexName: 'up_device_fk')->cascadeOnDelete();
             $table->string('device_user_pin');             // The unmapped PIN from the device
             $table->string('employee_number')->nullable();  // If device sends employee_number
             $table->string('event_type');                  // clock_in / clock_out
