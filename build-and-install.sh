@@ -15,6 +15,12 @@ cd "$ANDROID_DIR"
 ./gradlew assembleDebug
 
 echo ""
+echo "📦 Copying APK to public/downloads/..."
+mkdir -p "$SCRIPT_DIR/public/downloads"
+cp app/build/outputs/apk/debug/app-debug.apk "$SCRIPT_DIR/public/downloads/widelyhr-kiosk-app.apk"
+echo "   → public/downloads/widelyhr-kiosk-app.apk"
+
+echo ""
 echo "📱 Installing on device..."
 "$ANDROID_HOME/platform-tools/adb" install -r app/build/outputs/apk/debug/app-debug.apk
 
