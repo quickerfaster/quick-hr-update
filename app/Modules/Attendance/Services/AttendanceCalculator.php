@@ -520,13 +520,34 @@ class AttendanceCalculator
 
 
 
-        // Ensure we always have a valid policy
+        // Ensure we always have a valid policy.
+        // If no policy is assigned and no default exists, fall back to a
+        // basic calculation rather than throwing. The attendance record is
+        // flagged for HR review so they know a policy needs to be created.
+        $policyMissing = false;
         if (!$policy) {
             $policy = AttendancePolicy::where('is_default', true)->first();
             if (!$policy) {
-                // This should never happen in a properly initialized system
-                throw new \RuntimeException('No default attendance policy found.');
+                $policyMissing = true;
+                Log::warning('No attendance policy found — using basic calculation', [
+                    'employee_id' => $employee->id,
+                    'employee_number' => $employee->employee_number,
+                    'date' => $date->toDateString(),
+                    'company_id' => $employee->company_id,
+                ]);
             }
+        }
+
+        // If no policy exists at all, return a basic "present" record
+        // flagged for HR review. Overtime, lateness, and break deductions
+        // are NOT applied without a policy.
+        if ($policyMissing) {
+            $result['status'] = 'present';
+            $result['total_hours'] = $actualWorkedHours;
+            $result['regular_hours'] = $actualWorkedHours;
+            $result['needs_review'] = true;
+            $result['breakdown']['warning'] = '⚠️ No attendance policy assigned — basic calculation only. Overtime, lateness, and break deductions not applied. Please create an attendance policy.';
+            return $result;
         }
 
 
