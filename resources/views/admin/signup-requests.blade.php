@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signup Requests — WidelyHR Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h4><i class="fas fa-clipboard-list me-2"></i>Signup Requests</h4>
+            <a href="/" class="btn btn-outline-secondary btn-sm">Back to Site</a>
+        </div>
+
+        @if (session('success'))
+            <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+
+        <ul class="nav nav-tabs mb-3">
+            <li class="nav-item">
+                <a class="nav-link {{ request('status', 'pending') === 'pending' ? 'active' : '' }}" href="?status=pending">
+                    Pending <span class="badge bg-warning ms-1">{{ $pendingCount }}</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request('status') === 'approved' ? 'active' : '' }}" href="?status=approved">
+                    Approved
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request('status') === 'rejected' ? 'active' : '' }}" href="?status=rejected">
+                    Rejected
+                </a>
+            </li>
+        </ul>
+
+        @if ($requests->isEmpty())
+            <div class="text-center py-5 text-muted">
+                <i class="fas fa-inbox fa-3x mb-3"></i>
+                <p>No {{ request('status', 'pending') }} signup requests.</p>
+            </div>
+        @else
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Company</th>
+                            <th>Plan</th>
+                            <th>Subdomain</th>
+                            <th>Admin</th>
+                            <th>Contact</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($requests as $req)
+                            <tr>
+                                <td>{{ $req->created_at->format('M d, Y') }}</td>
+                                <td><strong>{{ $req->company_name }}</strong></td>
+                                <td><span class="badge bg-primary">{{ $req->plan?->name ?? 'N/A' }}</span></td>
+                                <td><code>{{ $req->subdomain }}.widelyhr.com</code></td>
+                                <td>{{ $req->admin_name }}<br><small class="text-muted">{{ $req->admin_email }}</small></td>
+                                <td>{{ $req->company_email }}<br><small class="text-muted">{{ $req->company_phone }}</small></td>
+                                <td>
+                                    @if ($req->status === 'pending')
+                                        <span class="badge bg-warning">Pending</span>
+                                    @elseif ($req->status === 'approved')
+                                        <span class="badge bg-success">Approved</span>
+                                    @else
+                                        <span class="badge bg-danger">Rejected</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    @if ($req->status === 'pending')
+                                        <form method="POST" action="/admin/signup-requests/{{ $req->id }}/approve" class="d-inline">
+                                            @csrf
+                                            <button class="btn btn-sm btn-success" title="Approve">
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="/admin/signup-requests/{{ $req->id }}/reject" class="d-inline">
+                                            @csrf
+                                            <button class="btn btn-sm btn-danger" title="Reject">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </form>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+</body>
+</html>

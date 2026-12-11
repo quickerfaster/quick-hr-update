@@ -92,8 +92,8 @@
         <h1>HR & Payroll Made Simple</h1>
         <p class="lead mb-4">Attendance tracking, leave management, payroll processing, and employee self-service — all in one platform built for Nigerian businesses.</p>
         <div class="mt-4">
-            <a href="/signup" class="btn btn-accent btn-lg me-3">Get Started Free</a>
-            <a href="#pricing" class="btn btn-outline-light btn-lg">View Plans</a>
+            <a href="#contact" class="btn btn-accent btn-lg me-3">Book a Demo</a>
+            <a href="/signup" class="btn btn-outline-light btn-lg">Start Free Trial</a>
         </div>
     </div>
 </section>
