@@ -92,30 +92,6 @@ Route::get('/signup', function () {
     return view('signup');
 })->name('signup');
 
-// System — Signup Requests (Super Admin)
-Route::middleware(['web', 'auth'])->group(function () {
-    Route::get('/system/signup-requests', function () {
-        $status = request('status', 'pending');
-        $requests = \App\Models\SignupRequest::with('plan')
-            ->where('status', $status)
-            ->latest()
-            ->get();
-        $pendingCount = \App\Models\SignupRequest::where('status', 'pending')->count();
-        return view('admin.signup-requests', compact('requests', 'pendingCount'));
-    })->name('system.signup-requests');
-
-    Route::post('/system/signup-requests/{id}/approve', function ($id) {
-        $req = \App\Models\SignupRequest::findOrFail($id);
-        $req->update(['status' => 'approved']);
-        return redirect()->back()->with('success', "{$req->company_name} approved!");
-    });
-
-    Route::post('/system/signup-requests/{id}/reject', function ($id) {
-        $req = \App\Models\SignupRequest::findOrFail($id);
-        $req->update(['status' => 'rejected']);
-        return redirect()->back()->with('success', "{$req->company_name} rejected.");
-    });
-});
 
 // Onboarding (post-signup setup wizard)
 Route::get('/onboarding', function () {
