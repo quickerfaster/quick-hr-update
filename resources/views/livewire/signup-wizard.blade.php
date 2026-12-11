@@ -61,6 +61,7 @@
                         <span class="input-group-text">.widelyhr.com</span>
                     </div>
                     <small class="text-muted">Your employees will access your portal at <strong>{{ $subdomain ?: 'your-company' }}.widelyhr.com</strong></small>
+                    <br><small class="text-muted">Only letters, numbers, and hyphens. Spaces and special characters are automatically converted.</small>
                     @error('subdomain') <small class="text-danger d-block">{{ $message }}</small> @enderror
                 </div>
                 <div class="mb-3">
