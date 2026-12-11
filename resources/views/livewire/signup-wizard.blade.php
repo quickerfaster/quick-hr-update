@@ -57,10 +57,10 @@
                 <div class="mb-3">
                     <label class="form-label">Subdomain *</label>
                     <div class="input-group">
-                        <input type="text" class="form-control" wire:model="subdomain" placeholder="acme">
+                        <input type="text" class="form-control" wire:model.live="subdomain" placeholder="your-company">
                         <span class="input-group-text">.widelyhr.com</span>
                     </div>
-                    <small class="text-muted">Your employees will access your portal at <strong><span wire:model="subdomain">{{ $subdomain ?: 'acme' }}</span>.widelyhr.com</strong></small>
+                    <small class="text-muted">Your employees will access your portal at <strong>{{ $subdomain ?: 'your-company' }}.widelyhr.com</strong></small>
                     @error('subdomain') <small class="text-danger d-block">{{ $message }}</small> @enderror
                 </div>
                 <div class="mb-3">
@@ -92,14 +92,24 @@
                     <input type="email" class="form-control" wire:model="adminEmail">
                     @error('adminEmail') <small class="text-danger">{{ $message }}</small> @enderror
                 </div>
-                <div class="mb-3">
+                <div class="mb-3" x-data="{ show: false }">
                     <label class="form-label">Password *</label>
-                    <input type="password" class="form-control" wire:model="adminPassword" placeholder="Minimum 8 characters">
+                    <div class="input-group">
+                        <input :type="show ? 'text' : 'password'" class="form-control" wire:model="adminPassword" placeholder="Minimum 8 characters">
+                        <button type="button" class="btn btn-outline-secondary" @click="show = !show">
+                            <i :class="show ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
+                        </button>
+                    </div>
                     @error('adminPassword') <small class="text-danger">{{ $message }}</small> @enderror
                 </div>
-                <div class="mb-3">
+                <div class="mb-3" x-data="{ show: false }">
                     <label class="form-label">Confirm Password *</label>
-                    <input type="password" class="form-control" wire:model="adminPasswordConfirmation">
+                    <div class="input-group">
+                        <input :type="show ? 'text' : 'password'" class="form-control" wire:model="adminPasswordConfirmation">
+                        <button type="button" class="btn btn-outline-secondary" @click="show = !show">
+                            <i :class="show ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
+                        </button>
+                    </div>
                     @error('adminPasswordConfirmation') <small class="text-danger">{{ $message }}</small> @enderror
                 </div>
                 <div class="d-flex justify-content-between">

@@ -48,6 +48,17 @@ class SignupWizard extends Component
         $this->step = 2;
     }
 
+    /**
+     * Auto-fill subdomain from company name when it changes.
+     * Only fills if subdomain is empty (don't overwrite manual edits).
+     */
+    public function updatedCompanyName(string $value): void
+    {
+        if (empty($this->subdomain)) {
+            $this->subdomain = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', trim($value)));
+        }
+    }
+
     public function goToStep(int $step): void
     {
         $this->step = $step;
