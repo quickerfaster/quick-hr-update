@@ -1,0 +1,159 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\DatabasePool;
+use App\Models\SignupRequest;
+use App\Models\Subscription;
+use App\Notifications\WelcomeNotification;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Hash;
+
+class ProvisionAccount implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $tries = 1;
+
+    public function __construct(
+        protected int $signupRequestId
+    ) {}
+
+    public function handle(): void
+    {
+        $signup = SignupRequest::findOrFail($this->signupRequestId);
+
+        Log::info('Provisioning account', [
+            'signup_id' => $signup->id,
+            'company' => $signup->company_name,
+            'subdomain' => $signup->subdomain,
+        ]);
+
+        // 1. Get next available database from pool
+        $pool = DatabasePool::getNextAvailable();
+
+        if (!$pool) {
+            Log::error('No available databases in pool! Provisioning failed.', [
+                'signup_id' => $signup->id,
+            ]);
+            throw new \RuntimeException('No available databases in pool. Please add more databases.');
+        }
+
+        // 2. Assign database
+        $databaseName = $pool->database_name;
+
+        // 3. Run migrations on the client database
+        $this->runMigrations($databaseName);
+
+        // 4. Create company record in main DB
+        $companyId = DB::table('companies')->insertGetId([
+            'name' => $signup->company_name,
+            'subdomain' => $signup->subdomain,
+            'email' => $signup->company_email,
+            'phone' => $signup->company_phone,
+            'database_name' => $databaseName,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // 5. Create admin user
+        $userId = DB::table('users')->insertGetId([
+            'name' => $signup->admin_name,
+            'email' => $signup->admin_email,
+            'password' => $signup->admin_password, // already bcrypt hashed
+            'company_id' => $companyId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // 6. Assign admin role
+        $adminRole = DB::table('roles')->where('name', 'company_admin')->first();
+        if ($adminRole) {
+            DB::table('model_has_roles')->insert([
+                'role_id' => $adminRole->id,
+                'model_type' => 'App\Models\User',
+                'model_id' => $userId,
+            ]);
+        }
+
+        // 7. Create subscription
+        Subscription::create([
+            'company_id' => $companyId,
+            'plan_id' => $signup->plan_id,
+            'status' => 'active',
+            'billing_cycle' => 'monthly',
+            'trial_ends_at' => now()->addDays(14),
+            'starts_at' => now(),
+        ]);
+
+        // 8. Mark database as assigned
+        $pool->update([
+            'status' => 'assigned',
+            'company_id' => $companyId,
+            'assigned_at' => now(),
+        ]);
+
+        // 9. Update signup request
+        $signup->update(['status' => 'approved']);
+
+        // 10. Send welcome email
+        try {
+            $user = \App\Models\User::find($userId);
+            if ($user) {
+                $user->notify(new WelcomeNotification(
+                    $signup->company_name,
+                    $signup->subdomain,
+                    $signup->admin_name
+                ));
+            }
+        } catch (\Exception $e) {
+            Log::warning('Welcome email failed', ['error' => $e->getMessage()]);
+        }
+
+        // 11. Check pool level
+        $available = DatabasePool::availableCount();
+        if ($available <= 3) {
+            Log::warning("Database pool low: {$available} remaining. Please add more databases.");
+        }
+
+        Log::info('Account provisioned successfully', [
+            'signup_id' => $signup->id,
+            'company_id' => $companyId,
+            'database' => $databaseName,
+        ]);
+    }
+
+    /**
+     * Run migrations on the client's database.
+     */
+    protected function runMigrations(string $databaseName): void
+    {
+        // Switch to client database and run migrations
+        config(['database.connections.client' => [
+            'driver' => 'mysql',
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '3306'),
+            'database' => $databaseName,
+            'username' => env('DB_USERNAME', 'root'),
+            'password' => env('DB_PASSWORD', ''),
+        ]]);
+
+        DB::purge('client');
+
+        Artisan::call('migrate', [
+            '--database' => 'client',
+            '--force' => true,
+            '--path' => 'database/migrations',
+        ]);
+
+        Log::info('Migrations completed', ['database' => $databaseName]);
+    }
+}
