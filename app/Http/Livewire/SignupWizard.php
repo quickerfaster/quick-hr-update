@@ -55,8 +55,25 @@ class SignupWizard extends Component
     public function updatedCompanyName(string $value): void
     {
         if (empty($this->subdomain)) {
-            $this->subdomain = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', trim($value)));
+            $this->subdomain = $this->sanitizeSubdomain($value);
         }
+    }
+
+    /**
+     * Sanitize subdomain in real-time as the user types.
+     * Replaces spaces and special characters with hyphens.
+     */
+    public function updatedSubdomain(string $value): void
+    {
+        $this->subdomain = $this->sanitizeSubdomain($value);
+    }
+
+    /**
+     * Convert a string to a valid subdomain format.
+     */
+    protected function sanitizeSubdomain(string $value): string
+    {
+        return strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', trim($value)));
     }
 
     public function goToStep(int $step): void
