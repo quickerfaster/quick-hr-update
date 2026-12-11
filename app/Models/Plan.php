@@ -8,7 +8,7 @@ class Plan extends Model
 {
     protected $fillable = [
         'name', 'slug', 'description',
-        'price_monthly', 'price_yearly',
+        'price_monthly', 'price_yearly', 'price_per_employee', 'min_employees',
         'features', 'max_companies', 'max_employees',
         'has_payroll', 'has_biometric', 'has_kiosk',
         'is_active', 'sort_order',
@@ -18,6 +18,8 @@ class Plan extends Model
         'features' => 'json',
         'price_monthly' => 'decimal:2',
         'price_yearly' => 'decimal:2',
+        'price_per_employee' => 'decimal:2',
+        'min_employees' => 'integer',
         'is_active' => 'boolean',
         'has_payroll' => 'boolean',
         'has_biometric' => 'boolean',

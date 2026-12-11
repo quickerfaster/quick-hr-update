@@ -141,14 +141,14 @@
 <section id="pricing" class="section bg-light">
     <div class="container">
         <h2 class="section-title text-center mb-2">Simple, Transparent Pricing</h2>
-        <p class="text-center text-muted mb-5">All plans include unlimited employees. Choose the plan that fits your needs.</p>
+        <p class="text-center text-muted mb-5">Per-employee pricing that scales with your team. Minimum 10 employees.</p>
         <div class="row g-4 justify-content-center">
             <!-- Starter -->
             <div class="col-md-4">
                 <div class="pricing-card h-100">
                     <h5 class="text-uppercase text-muted">Starter</h5>
-                    <div class="price">₦25<span class="fs-6">,000</span></div>
-                    <div class="period">per month</div>
+                    <div class="price">₦500<span class="fs-6">/employee</span></div>
+                    <div class="period">per month · min 10 employees</div>
                     <hr>
                     <ul>
                         <li><i class="fas fa-check"></i> Time & Attendance</li>
@@ -166,8 +166,8 @@
                 <div class="pricing-card featured h-100">
                     <span class="badge bg-primary mb-2">Most Popular</span>
                     <h5 class="text-uppercase text-muted">Professional</h5>
-                    <div class="price">₦50<span class="fs-6">,000</span></div>
-                    <div class="period">per month</div>
+                    <div class="price">₦1,000<span class="fs-6">/employee</span></div>
+                    <div class="period">per month · min 10 employees</div>
                     <hr>
                     <ul>
                         <li><i class="fas fa-check"></i> Everything in Starter</li>

@@ -51,11 +51,33 @@ class SignupOnboardingTest extends TestCase
     }
 
     #[Test]
-    public function plan_seeder_prices_are_in_naira()
+    public function plan_seeder_has_per_employee_pricing()
     {
         $content = file_get_contents($this->seederPath('PlanSeeder.php'));
-        $this->assertStringContainsString('25000', $content, 'Starter should be ₦25,000');
-        $this->assertStringContainsString('50000', $content, 'Professional should be ₦50,000');
+        $this->assertStringContainsString('price_per_employee', $content);
+        $this->assertStringContainsString('min_employees', $content);
+    }
+
+    #[Test]
+    public function plan_seeder_starter_is_500_per_employee()
+    {
+        $content = file_get_contents($this->seederPath('PlanSeeder.php'));
+        $this->assertStringContainsString("'price_per_employee' => 500", $content);
+    }
+
+    #[Test]
+    public function plan_seeder_professional_is_1000_per_employee()
+    {
+        $content = file_get_contents($this->seederPath('PlanSeeder.php'));
+        $this->assertStringContainsString("'price_per_employee' => 1000", $content);
+    }
+
+    #[Test]
+    public function per_employee_migration_exists()
+    {
+        $this->assertFileExists(
+            $this->migrationPath('2026_12_11_000001_add_per_employee_pricing_to_plans.php')
+        );
     }
 
     // =================================================================

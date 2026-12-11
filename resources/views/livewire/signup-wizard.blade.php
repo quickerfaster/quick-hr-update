@@ -31,9 +31,9 @@
                                     @endif
                                     <h6>{{ $plan->name }}</h6>
                                     <div class="fs-4 fw-bold text-primary mb-2">
-                                        {{ $plan->formattedMonthlyPrice() }}
-                                        <small class="text-muted fs-6 fw-normal">/mo</small>
+                                        ₦{{ number_format($plan->price_per_employee) }}<small class="text-muted fs-6 fw-normal">/employee/mo</small>
                                     </div>
+                                    <small class="text-muted">Min {{ $plan->min_employees }} employees</small>
                                     <p class="small text-muted">{{ $plan->description }}</p>
                                     <button class="btn btn-primary w-100"
                                             wire:click="selectPlan({{ $plan->id }})">
