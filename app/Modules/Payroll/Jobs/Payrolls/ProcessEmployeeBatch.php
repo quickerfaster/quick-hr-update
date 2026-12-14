@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payroll\Jobs\Payrolls;
 
+use App\Traits\HasTenantDatabase;
 use App\Modules\Payroll\Models\PayrollRun;
 use App\Modules\Hr\Models\EmployeePosition;
 use App\Modules\Payroll\Models\PayrollRunProgress;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 class ProcessEmployeeBatch implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use HasTenantDatabase;
 
     public $timeout;
     public $tries = 3;
@@ -29,10 +31,12 @@ class ProcessEmployeeBatch implements ShouldQueue
         $this->payrollRunId = $payrollRunId;
         $this->employeeIds = $employeeIds;
         $this->timeout = config('quick_hr_payroll.batch_timeout', 60);
+        $this->captureTenantContext();
     }
 
 public function handle(PayrollCalculator $calculator): void
 {
+    $this->restoreTenantContext();
     $run = PayrollRun::withoutCompanyScope()->find($this->payrollRunId);
     if (!$run) {
         Log::error("Payroll run #{$this->payrollRunId} not found in batch job.");

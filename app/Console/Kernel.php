@@ -17,6 +17,9 @@ class Kernel extends ConsoleKernel
 
         // Roll over recurring holidays to the next year on December 1st
         $schedule->command('holiday:rollover')->yearlyOn(12, 1, '00:00');
+
+        // Check database pool levels daily at 9 AM — alerts if < 5 available
+        $schedule->job(new \App\Jobs\CheckDatabasePool)->dailyAt('09:00');
     }
 
     /**

@@ -64,7 +64,7 @@ class ProvisionAccount implements ShouldQueue
             'updated_at' => now(),
         ]);
 
-        // 5. Create admin user
+        // 5. Create admin user in the MAIN database
         $userId = DB::table('users')->insertGetId([
             'name' => $signup->admin_name,
             'email' => $signup->admin_email,
@@ -73,6 +73,27 @@ class ProvisionAccount implements ShouldQueue
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        // 5b. Replicate the user into the TENANT database so authentication
+        //     works after ResolveTenant switches the default connection.
+        //     Without this, SessionGuard::retrieveById() queries the tenant
+        //     DB and finds no user → auth fails on every request.
+        if ($databaseName) {
+            DB::connection('client')->table('users')->insert([
+                'id' => $userId,
+                'name' => $signup->admin_name,
+                'email' => $signup->admin_email,
+                'password' => $signup->admin_password,
+                'company_id' => $companyId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            Log::info('User replicated to tenant database', [
+                'user_id' => $userId,
+                'database' => $databaseName,
+            ]);
+        }
 
         // 6. Assign admin role
         $adminRole = DB::table('roles')->where('name', 'company_admin')->first();

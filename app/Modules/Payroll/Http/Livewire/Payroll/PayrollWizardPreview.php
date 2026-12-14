@@ -125,7 +125,9 @@ public function loadPreviewData(): void
             // The lock auto-expires after 60s (long enough for the job
             // to be picked up by the cron worker).
             $lockKey = "payroll-dispatch-{$this->payrollRunId}";
-            $lock = Cache::lock($lockKey, 60);
+            $lock = \Illuminate\Support\Facades\Cache::lock(
+                \App\Support\TenantCache::prefix() . $lockKey, 60
+            );
 
             if ($lock->get()) {
                 // We hold the lock — safe to dispatch

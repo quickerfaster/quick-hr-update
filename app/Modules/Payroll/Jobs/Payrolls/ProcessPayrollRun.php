@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payroll\Jobs\Payrolls;
 
+use App\Traits\HasTenantDatabase;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -28,6 +29,7 @@ use App\Modules\Payroll\Jobs\Payrolls\ProcessEmployeeBatch;
 class ProcessPayrollRun implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use HasTenantDatabase;
 
     /**
      * This job only dispatches child jobs, so it completes quickly.
@@ -47,6 +49,7 @@ class ProcessPayrollRun implements ShouldQueue
     public function __construct(PayrollRun $payrollRun)
     {
         $this->payrollRunId = $payrollRun->id;
+        $this->captureTenantContext();
     }
 
     /**
@@ -54,6 +57,7 @@ class ProcessPayrollRun implements ShouldQueue
      */
     public function handle(PayrollCalculator $calculator): void
     {
+        $this->restoreTenantContext();
         // ------------------------------------------------------------
         // 1. Atomic status check with DB lock (no cache lock)
         // ------------------------------------------------------------

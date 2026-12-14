@@ -2,6 +2,7 @@
 
 namespace App\Modules\Leave\Jobs;
 
+use App\Traits\HasTenantDatabase;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Log;
 class ProcessMonthlyAccrual implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use HasTenantDatabase;
 
     /**
      * Maximum execution time. Monthly accrual may process all active
@@ -29,10 +31,13 @@ class ProcessMonthlyAccrual implements ShouldQueue
     public function __construct(
         public int $month,
         public int $year,
-    ) {}
+    ) {
+        $this->captureTenantContext();
+    }
 
     public function handle(LeaveAccrualService $service): void
     {
+        $this->restoreTenantContext();
         Log::info("Starting monthly leave accrual for {$this->year}-{$this->month}");
 
         $result = $service->runMonthlyAccrual($this->month, $this->year);

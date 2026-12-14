@@ -235,9 +235,9 @@ class AttendanceCalculator
             return null;
         }
 
-        // Using cache for performance (optional but recommended)
+        // Using tenant-aware cache for performance (isolated per database)
         $cacheKey = "policy_for_{$modelClass}_{$id}_company_{$employee->company_id}";
-        return \Cache::remember($cacheKey, 3600, function () use ($employee, $modelClass, $id, $date) {
+        return \App\Support\TenantCache::remember($cacheKey, 3600, function () use ($employee, $modelClass, $id, $date) {
             $query = PolicyAssignment::where('assignable_type', $modelClass)
                 ->where('assignable_id', $id);
 

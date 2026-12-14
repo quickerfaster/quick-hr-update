@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payroll\Jobs\Payrolls;
 
+use App\Traits\HasTenantDatabase;
 use App\Modules\Payroll\Models\PayrollRun;
 use App\Modules\Payroll\Models\PayrollRunProgress;
 use App\Modules\Payroll\Services\Payroll\PayrollCalculator;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 class FinalizePayrollRun implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use HasTenantDatabase;
 
     public $timeout = 60;
     public $tries = 3;
@@ -24,10 +26,12 @@ class FinalizePayrollRun implements ShouldQueue
     public function __construct(int $payrollRunId)
     {
         $this->payrollRunId = $payrollRunId;
+        $this->captureTenantContext();
     }
 
     public function handle(PayrollCalculator $calculator): void
     {
+        $this->restoreTenantContext();
         $run = PayrollRun::withoutCompanyScope()->find($this->payrollRunId);
         if (!$run) {
             Log::error("Finalize job: Payroll run #{$this->payrollRunId} not found.");

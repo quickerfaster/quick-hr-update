@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payroll\Jobs\Payrolls;
 
+use App\Traits\HasTenantDatabase;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -29,6 +30,7 @@ use App\Modules\Payroll\Models\PayrollRun;
 class GeneratePayrollRunSummaryPdf implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use HasTenantDatabase;
 
     /**
      * Maximum execution time for PDF generation.
@@ -60,6 +62,7 @@ class GeneratePayrollRunSummaryPdf implements ShouldQueue
     public function __construct(int $exportId)
     {
         $this->exportId = $exportId;
+        $this->captureTenantContext();
     }
 
     /**
@@ -67,6 +70,7 @@ class GeneratePayrollRunSummaryPdf implements ShouldQueue
      */
     public function handle(): void
     {
+        $this->restoreTenantContext();
         // -----------------------------------------------------------------
         // 1. Atomic status check — prevent double-generation
         // -----------------------------------------------------------------

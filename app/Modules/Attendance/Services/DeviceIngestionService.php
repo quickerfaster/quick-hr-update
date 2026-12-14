@@ -46,7 +46,7 @@ class DeviceIngestionService
 
         // 2. Idempotency check (60-second dedup cache)
         $dedupKey = 'device_punch:' . $punch->dedupKey();
-        if (Cache::has($dedupKey)) {
+        if (\App\Support\TenantCache::has($dedupKey)) {
             return ['status' => 'duplicate', 'message' => 'Duplicate punch ignored.'];
         }
 
@@ -59,7 +59,7 @@ class DeviceIngestionService
         if (!$employee) {
             // Quarantine — store as unassigned punch
             $this->quarantine($device, $punch);
-            Cache::put($dedupKey, true, 60);
+            \App\Support\TenantCache::put($dedupKey, true, 60);
             return ['status' => 'unassigned', 'message' => 'PIN not mapped to any employee. Stored in unassigned queue.'];
         }
 
@@ -70,7 +70,7 @@ class DeviceIngestionService
             ->exists();
 
         if ($existing) {
-            Cache::put($dedupKey, true, 60);
+            \App\Support\TenantCache::put($dedupKey, true, 60);
             return ['status' => 'duplicate', 'message' => 'Duplicate event (DB).'];
         }
 
@@ -96,7 +96,7 @@ class DeviceIngestionService
         // 7. Update device heartbeat
         $device->heartbeat();
 
-        Cache::put($dedupKey, true, 60);
+        \App\Support\TenantCache::put($dedupKey, true, 60);
 
         Log::info('DeviceIngestion: punch recorded', [
             'device_serial' => $punch->deviceSerial,

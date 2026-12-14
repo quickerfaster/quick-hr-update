@@ -13,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
+            \App\Http\Middleware\ResolveTenant::class,
             'qf.resolve-company-context',
             'qf.track-page-view',
             \App\Http\Middleware\EnsureModuleDashboardAccess::class,
