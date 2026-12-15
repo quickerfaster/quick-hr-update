@@ -148,7 +148,9 @@ class ClockAppController extends Controller
             ->get()
             ->map(fn ($e) => [
                 'event_type' => $e->event_type,
-                'timestamp'  => $e->timestamp?->toISOString(),
+                'timestamp'  => $e->timestamp
+                    ? $e->timestamp->setTimezone($e->timezone ?? 'UTC')->toISOString()
+                    : null,
                 'method'     => $e->method ?? 'pin',
             ]);
 
