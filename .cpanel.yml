@@ -3,7 +3,7 @@ deployment:
     # ── Environment ──────────────────────────────────────────────
     # Set to "staging" or "production" — all paths resolve from this.
     # CHANGE THIS before deploying: "staging" for agriwatts-demo, "production" for agriwatts
-    - export DEPLOY_ENV=staging
+    - export DEPLOY_ENV=production
     # ──────────────────────────────────────────────────────────────
 
     - export COMPOSER_BIN=/home/quickerf/composer.phar
