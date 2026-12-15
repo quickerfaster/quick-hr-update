@@ -70,6 +70,16 @@ fun ClockScreen(
         return
     }
 
+    // Full-screen attendance history
+    if (uiState.showAttendanceHistory) {
+        AttendanceHistoryScreen(
+            uiState = uiState,
+            onBack = { viewModel.closeAttendanceHistory() },
+            onRangeSelected = { from, to -> viewModel.setHistoryRange(from, to) }
+        )
+        return
+    }
+
     // PIN entry overlay
     if (uiState.showPinEntry) {
         PinEntryOverlay(
@@ -372,6 +382,20 @@ fun ClockScreen(
                     method = event.method
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // View full attendance history
+        OutlinedButton(
+            onClick = { viewModel.openAttendanceHistory() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("View All Attendance")
         }
 
         Spacer(modifier = Modifier.height(32.dp))

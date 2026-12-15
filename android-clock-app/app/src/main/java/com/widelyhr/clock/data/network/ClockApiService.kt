@@ -25,5 +25,10 @@ interface ClockApiService {
     suspend fun getPolicies(): Response<PoliciesResponse>
 
     @GET("api/clock-app/timeline")
-    suspend fun getTimeline(@Query("date") date: String): Response<TimelineResponse>
+    suspend fun getTimeline(
+        @Query("date") date: String? = null,
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null,
+        @Query("limit") limit: Int? = null
+    ): Response<TimelineResponse>
 }
