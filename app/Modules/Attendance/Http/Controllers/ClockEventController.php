@@ -43,12 +43,28 @@ class ClockEventController extends Controller
     }
 
     /**
-     * Convert Android payload timestamp (milliseconds) to datetime string
+     * Convert Android payload timestamp (milliseconds) to a Carbon instance
+     * in the device's local timezone.
+     *
+     * The Android app sends System.currentTimeMillis() (UTC epoch) plus the
+     * device's timezone (e.g. "Africa/Lagos"). We convert the UTC timestamp
+     * to the device's local time so the stored value matches what the
+     * employee sees on their phone — consistent with the web clock-in flow
+     * which stores Carbon::now() in the user's resolved timezone.
+     *
+     * For multi-country SaaS: each employee's clock events are stored in
+     * their own local time, which is what admins expect to see ("what time
+     * did they clock in locally?").
      */
-    private function convertAndroidTimestamp($timestampMs)
+    private function convertAndroidTimestamp($timestampMs, ?string $timezone = null)
     {
-        // Convert milliseconds to seconds and create Carbon instance
-        return Carbon::createFromTimestampMs($timestampMs);
+        $carbon = Carbon::createFromTimestampMs($timestampMs);
+
+        if ($timezone) {
+            $carbon->setTimezone($timezone);
+        }
+
+        return $carbon;
     }
 
     /**
@@ -90,8 +106,11 @@ class ClockEventController extends Controller
      */
     private function convertAndroidToInternal(array $validatedEvent)
     {
-        // Convert timestamp
-        $timestamp = $this->convertAndroidTimestamp($validatedEvent['timestamp']);
+        // Convert timestamp to the device's local timezone
+        $timestamp = $this->convertAndroidTimestamp(
+            $validatedEvent['timestamp'],
+            $validatedEvent['timezone'] ?? null
+        );
 
         return [
             'employee_number' => $validatedEvent['employee_number'],
