@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Attendance\Models\ClockEvent;
 use App\Modules\Hr\Models\Employee;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -148,9 +149,7 @@ class ClockAppController extends Controller
             ->get()
             ->map(fn ($e) => [
                 'event_type' => $e->event_type,
-                'timestamp'  => $e->timestamp
-                    ? $e->timestamp->setTimezone($e->timezone ?? 'UTC')->toISOString()
-                    : null,
+                'timestamp'  => $this->formatTimestampForApp($e),
                 'method'     => $e->method ?? 'pin',
             ]);
 
@@ -190,5 +189,34 @@ class ClockAppController extends Controller
         return Employee::where('email', $user->email)
             ->orWhere('user_id', $user->id)
             ->first();
+    }
+
+    /**
+     * Format a ClockEvent timestamp for the Android app.
+     *
+     * The Eloquent datetime cast creates a Carbon in the app timezone (UTC
+     * for API requests), but the stored value is in the device's local
+     * timezone. Using setTimezone() would convert the underlying UTC moment
+     * (adding an hour for Africa/Lagos). Instead, we read the raw database
+     * value and create a Carbon with the correct timezone from the start,
+     * so toISOString() emits the right offset.
+     */
+    private function formatTimestampForApp(ClockEvent $e): ?string
+    {
+        if (!$e->timestamp) {
+            return null;
+        }
+
+        $raw = $e->getRawOriginal('timestamp');
+        $timezone = $e->timezone ?? 'UTC';
+
+        // getRawOriginal returns a Carbon if already cast, or the raw string.
+        // Normalise to a string, then create with the correct timezone.
+        if ($raw instanceof \Carbon\Carbon) {
+            $raw = $raw->format('Y-m-d H:i:s');
+        }
+
+        return Carbon::createFromFormat('Y-m-d H:i:s', $raw, $timezone)
+            ->toISOString();
     }
 }
