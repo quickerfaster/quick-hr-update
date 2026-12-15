@@ -145,7 +145,7 @@ class ClockAppController extends Controller
 
         $events = ClockEvent::where('employee_number', $employee->employee_number)
             ->whereDate('timestamp', $date)
-            ->orderBy('timestamp')
+            ->orderBy('timestamp', 'desc')
             ->get()
             ->map(fn ($e) => [
                 'event_type' => $e->event_type,
