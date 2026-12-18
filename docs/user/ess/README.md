@@ -4,6 +4,8 @@
 
 The Employee Self-Service (ESS) portal is your personal HR workspace in WidelyHR. From here you can view your profile, request leave, check your attendance, view payslips, apply for loans, read company policies, and more — all without needing to contact HR.
 
+> **See also:** [Clock App Guide](../clock-app/README.md) — clock in/out from your phone with GPS, and view your attendance history on the go.
+
 ---
 
 ## Getting Started

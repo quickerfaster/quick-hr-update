@@ -33,10 +33,20 @@ deployment:
     - /bin/echo "Pulling latest changes from GitHub..." >> $LOGFILE
     - cd $REPOPATH && /usr/bin/git pull origin main >> $LOGFILE 2>&1
 
-    # Clean destination folder but preserve .env, .cpanel.yml, storage, bootstrap/cache
+    # Clean destination folder but preserve .env, .cpanel.yml, storage,
+    # bootstrap/cache, and public/downloads (APKs are gitignored and
+    # uploaded separately — they must survive deploys).
     - /bin/echo "Cleaning destination folder..." >> $LOGFILE
     - /bin/sh -c 'for f in $(/bin/ls -A "$DEPLOYPATH"); do
-        [ "$f" = ".env" ] || [ "$f" = ".cpanel.yml" ] || [ "$f" = "storage" ] || [ "$f" = "bootstrap/cache" ] || /bin/rm -rf "$DEPLOYPATH/$f";
+        if [ "$f" = "public" ]; then
+          for g in $(/bin/ls -A "$DEPLOYPATH/public"); do
+            [ "$g" = "downloads" ] || /bin/rm -rf "$DEPLOYPATH/public/$g";
+          done
+        elif [ "$f" = ".env" ] || [ "$f" = ".cpanel.yml" ] || [ "$f" = "storage" ] || [ "$f" = "bootstrap/cache" ]; then
+          :
+        else
+          /bin/rm -rf "$DEPLOYPATH/$f";
+        fi
       done' >> $LOGFILE 2>&1
 
     # Copy repository files to deployment path

@@ -10,9 +10,10 @@ The WidelyHR Clock App is an Android application that employees install on their
 
 ### Getting Started
 
-1. **Download** the Clock App from your company's app distribution channel
-2. **Log in** with your employee credentials (employee number + password)
-3. The app opens to the **Clock** tab — your main clock-in/out screen
+1. **Download** the Clock App from your company's **`/downloads/`** page (e.g., `https://acme.widelyhr.com/downloads/`) — or from the **My Portal** widget
+2. **Install** the APK on your Android phone (allow "Install from unknown sources" in Settings)
+3. **Log in** with your employee credentials (employee number + password)
+4. The app opens to the **Clock** tab — your main clock-in/out screen
 
 ### Clocking In / Out
 
@@ -30,10 +31,29 @@ The app captures your GPS location when you clock in/out:
 
 ### Timeline
 
-The Clock tab shows your **daily timeline**:
+The Clock tab shows your **recent activity** — the last 5 clock events for today, newest first:
 - Each clock-in/out event with time and type
 - Visual indicators for clock-in (green) and clock-out (red)
-- Scroll to see your full day's activity
+- Times are shown in your **device's local timezone** (e.g., a Lagos phone shows Lagos time)
+
+### Viewing Full Attendance History
+
+Tap **View All Attendance** below the timeline to open the full **My Attendance** screen:
+
+| Filter | What It Shows |
+|--------|--------------|
+| **Today** | Just today's events |
+| **7 days** | The last 7 days |
+| **This month** | The current calendar month |
+| **Custom** | Pick any date range with the calendar picker |
+
+Events are **grouped by day**, each with a per-day total (e.g., `8.2h`), so you can see your hours at a glance:
+
+```
+── Mon, 15 Dec ──────────  8.2h
+  🟢 Clocked In    9:10 AM
+  🔴 Clocked Out   5:22 PM
+```
 
 ### ESS Portal
 
@@ -91,3 +111,16 @@ When an employee logs into the Clock App for the first time, their device is aut
 | ESS tab shows blank screen | Tap "Open in Browser" to open the ESS portal in Chrome. This gives full functionality. |
 | App keeps logging out | Your session may have expired. Log in again. |
 | Clock button not responding | Close and reopen the app. If the issue persists, clear the app cache. |
+| Times look wrong by an hour | The app uses your phone's timezone. Check **Settings → Date & Time → Time zone** on your phone is set correctly (e.g., "Lagos" for Nigeria). |
+
+---
+
+## How Times Are Handled
+
+The Clock App records each event with your **phone's timezone** (e.g., `Africa/Lagos`). This means:
+
+- The time you see on your phone matches the time stored on the server
+- Admins viewing **Time → Clock Events** see the same local time you clocked in
+- For multi-country companies, each employee's events are stored in **their own local time** — so a UK employee and a Nigerian employee each see their own correct local time
+
+> **Note:** If your phone's timezone is wrong, your clock events will be recorded with the wrong time. Always keep your phone's automatic date & time setting enabled.

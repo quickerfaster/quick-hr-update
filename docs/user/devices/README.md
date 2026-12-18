@@ -14,6 +14,8 @@ WidelyHR supports three types of clocking devices. This guide explains each type
 
 ## Quick Setup Guide
 
+> **Download page:** All available APKs are listed at **`/downloads/`** (e.g., `https://acme.widelyhr.com/downloads/`). This page auto-lists every APK in the `public/downloads/` folder with its size and last-updated date — no login required.
+
 ### Kiosk App (Office Tablet)
 
 1. **Download** the APK from **Devices → Kiosk Devices** (click "Download Kiosk APK")
@@ -31,6 +33,10 @@ WidelyHR supports three types of clocking devices. This guide explains each type
 3. **Open** the app and enter your company's server URL (e.g., `acme.widelyhr.com`)
 4. **Login** with your employee number and password
 5. You're ready to clock in/out from the Clock tab
+
+The Clock tab shows your **last 5 events** for today, with a **View All Attendance** button that opens a full history screen (filters: Today, 7 days, This month, Custom) grouped by day with per-day hours. Times are shown in your phone's local timezone.
+
+> **See also:** [Clock App Guide](../clock-app/README.md) for the full employee walkthrough.
 
 ### Third-Party Biometric Device (ZKTeco / Hikvision / DES)
 
