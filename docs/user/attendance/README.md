@@ -83,11 +83,13 @@ Navigate to **Attendance → Clock Events** to see all raw clock events:
 | Employee | Employee number and name |
 | Company | Company the employee belongs to |
 | Event Type | Clock In / Clock Out |
-| Event Time | Timestamp of the event |
+| Event Time | Timestamp of the event (in the employee's local timezone) |
 | Clock Method | `web` (browser) or `device` (Android app) |
 | Latitude / Longitude | GPS coordinates captured at the event |
 | Location Name | The matched work location (if within a geofence) |
 | Timezone | Timezone at the time of the event |
+
+> **Timezone note:** Event times are stored in the **employee's local timezone** (captured from their device or browser). This means a Lagos employee's clock-in shows Lagos time, and a London employee's shows London time — each in their own local time. The **Timezone** column records which timezone was used. For multi-country deployments, this keeps each employee's records meaningful without manual conversion.
 
 ### Managing Work Locations (Geofencing)
 

@@ -15,7 +15,9 @@ data class PoliciesResponse(
 )
 
 data class TimelineResponse(
-    val date: String,
+    val date: String? = null,
+    val from: String? = null,
+    val to: String? = null,
     val events: List<TimelineEvent>,
     @SerializedName("total_hours") val totalHours: String,
     val status: String

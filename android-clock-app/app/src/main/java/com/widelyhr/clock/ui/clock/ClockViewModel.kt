@@ -50,7 +50,16 @@ data class ClockUiState(
     val showPinEntry: Boolean = false,
     val pinEntry: String = "",
     val pinError: String? = null,
-    val pendingAction: String? = null // "clock_in", "clock_out", "break_start", "break_end"
+    val pendingAction: String? = null, // "clock_in", "clock_out", "break_start", "break_end"
+
+    // ── Attendance History (full-screen) ──────────────────────────
+    val showAttendanceHistory: Boolean = false,
+    val historyEvents: List<TimelineEvent> = emptyList(),
+    val historyLoading: Boolean = false,
+    val historyError: String? = null,
+    val historyFrom: String = "",
+    val historyTo: String = "",
+    val historyTotalHours: String = "0.0"
 )
 
 @HiltViewModel
@@ -120,13 +129,68 @@ class ClockViewModel @Inject constructor(
     fun loadTimeline() {
         viewModelScope.launch {
             val today = java.time.LocalDate.now().toString()
-            clockRepository.getTimeline(today).onSuccess { timeline ->
+            // Limit to the last 5 events — the Clock screen shows a compact
+            // preview; full history lives on the Attendance History screen.
+            clockRepository.getTimeline(today, limit = 5).onSuccess { timeline ->
                 _uiState.value = _uiState.value.copy(
                     timelineEvents = timeline.events,
                     totalHours = timeline.totalHours,
                     attendanceStatus = timeline.status
                 )
             }
+        }
+    }
+
+    // ── Attendance History ────────────────────────────────────────
+
+    /**
+     * Open the full-screen Attendance History view, defaulting to the
+     * current month.
+     */
+    fun openAttendanceHistory() {
+        val today = java.time.LocalDate.now()
+        val from = today.withDayOfMonth(1).toString()
+        val to = today.toString()
+
+        _uiState.value = _uiState.value.copy(
+            showAttendanceHistory = true,
+            historyFrom = from,
+            historyTo = to
+        )
+        loadHistory(from, to)
+    }
+
+    fun closeAttendanceHistory() {
+        _uiState.value = _uiState.value.copy(showAttendanceHistory = false)
+    }
+
+    /**
+     * Reload history for a new date range (inclusive).
+     */
+    fun setHistoryRange(from: String, to: String) {
+        _uiState.value = _uiState.value.copy(historyFrom = from, historyTo = to)
+        loadHistory(from, to)
+    }
+
+    private fun loadHistory(from: String, to: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(historyLoading = true, historyError = null)
+
+            clockRepository.getTimelineRange(from, to).fold(
+                onSuccess = { timeline ->
+                    _uiState.value = _uiState.value.copy(
+                        historyLoading = false,
+                        historyEvents = timeline.events,
+                        historyTotalHours = timeline.totalHours
+                    )
+                },
+                onFailure = { e ->
+                    _uiState.value = _uiState.value.copy(
+                        historyLoading = false,
+                        historyError = e.message ?: "Failed to load attendance history"
+                    )
+                }
+            )
         }
     }
 

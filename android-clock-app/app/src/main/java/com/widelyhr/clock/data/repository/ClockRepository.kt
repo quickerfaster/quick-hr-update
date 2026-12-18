@@ -103,14 +103,33 @@ class ClockRepository @Inject constructor(
         }
     }
 
-    suspend fun getTimeline(date: String): Result<TimelineResponse> {
+    suspend fun getTimeline(date: String, limit: Int? = null): Result<TimelineResponse> {
         return try {
-            val response = getApi().getTimeline(date)
+            val response = getApi().getTimeline(date = date, limit = limit)
 
             if (response.isSuccessful) {
                 Result.success(response.body()!!)
             } else {
                 val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Failed to fetch timeline"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Fetch clock events across a date range (inclusive), newest first.
+     * Used by the Attendance History screen.
+     */
+    suspend fun getTimelineRange(from: String, to: String): Result<TimelineResponse> {
+        return try {
+            val response = getApi().getTimeline(from = from, to = to)
+
+            if (response.isSuccessful) {
+                Result.success(response.body()!!)
+            } else {
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Failed to fetch attendance history"
                 Result.failure(Exception(errorMsg))
             }
         } catch (e: Exception) {

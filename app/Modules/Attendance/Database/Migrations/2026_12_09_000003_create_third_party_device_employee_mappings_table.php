@@ -21,7 +21,7 @@ return new class extends Migration
             $table->timestamp('last_synced_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['third_party_device_id', 'device_user_id']);
+            $table->unique(['third_party_device_id', 'device_user_id'], 'tpdem_device_user_unique');
             $table->index('employee_id');
         });
     }

@@ -20,7 +20,7 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
-            $table->unique(['third_party_device_id', 'company_id']);
+            $table->unique(['third_party_device_id', 'company_id'], 'dca_device_company_unique');
         });
     }
 

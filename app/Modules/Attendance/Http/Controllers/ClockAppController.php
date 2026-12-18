@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Attendance\Models\ClockEvent;
 use App\Modules\Hr\Models\Employee;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -123,39 +124,68 @@ class ClockAppController extends Controller
     }
 
     /**
-     * Return today's timeline of clock events for the authenticated employee.
+     * Return a timeline of clock events for the authenticated employee.
      *
-     * GET /api/clock-app/timeline?date=2026-12-03
+     * Single day:  GET /api/clock-app/timeline?date=2026-12-03
+     * Date range:  GET /api/clock-app/timeline?from=2026-12-01&to=2026-12-15
+     * Limited:     GET /api/clock-app/timeline?date=2026-12-03&limit=5
+     *
+     * The `limit` param caps the number of events returned (newest first),
+     * used by the Clock screen to show only the last N events.
      */
     public function timeline(Request $request)
     {
-        $date = $request->get('date', now()->toDateString());
+        $date  = $request->get('date');
+        $from  = $request->get('from');
+        $to    = $request->get('to');
+        $limit = (int) $request->get('limit', 0);
+
+        // Default to today when neither date nor range is supplied
+        if (! $date && ! $from && ! $to) {
+            $date = now()->toDateString();
+        }
 
         $employee = $this->resolveEmployee($request);
 
         if (! $employee) {
             return response()->json([
-                'date'   => $date,
+                'date'   => $date ?? $from,
                 'events' => [],
                 'total_hours' => '0.0',
                 'status' => 'absent',
             ]);
         }
 
-        $events = ClockEvent::where('employee_number', $employee->employee_number)
-            ->whereDate('timestamp', $date)
-            ->orderBy('timestamp')
-            ->get()
+        $query = ClockEvent::where('employee_number', $employee->employee_number);
+
+        if ($from && $to) {
+            // Inclusive date range (whole days)
+            $query->whereBetween('timestamp', [
+                Carbon::parse($from)->startOfDay(),
+                Carbon::parse($to)->endOfDay(),
+            ]);
+        } elseif ($date) {
+            $query->whereDate('timestamp', $date);
+        }
+
+        $query->orderBy('timestamp', 'desc');
+
+        if ($limit > 0) {
+            $query->limit($limit);
+        }
+
+        $events = $query->get()
             ->map(fn ($e) => [
                 'event_type' => $e->event_type,
-                'timestamp'  => $e->timestamp?->toISOString(),
+                'timestamp'  => $this->formatTimestampForApp($e),
                 'method'     => $e->method ?? 'pin',
             ]);
 
-        // Calculate total hours (simplified — pairs clock-in/out events)
+        // Calculate total hours (simplified — pairs clock-in/out events).
+        // Events are newest-first, so reverse for chronological pairing.
         $totalMinutes = 0;
         $clockIn = null;
-        foreach ($events as $event) {
+        foreach ($events->reverse() as $event) {
             if ($event['event_type'] === 'check-in' || $event['event_type'] === 'clock_in') {
                 $clockIn = strtotime($event['timestamp']);
             } elseif (($event['event_type'] === 'check-out' || $event['event_type'] === 'clock_out') && $clockIn) {
@@ -167,7 +197,9 @@ class ClockAppController extends Controller
         $status = $events->count() > 0 ? 'present' : 'absent';
 
         return response()->json([
-            'date'        => $date,
+            'date'        => $date ?? $from,
+            'from'        => $from,
+            'to'          => $to,
             'events'      => $events->values(),
             'total_hours' => number_format($totalMinutes / 60, 2),
             'status'      => $status,
@@ -188,5 +220,34 @@ class ClockAppController extends Controller
         return Employee::where('email', $user->email)
             ->orWhere('user_id', $user->id)
             ->first();
+    }
+
+    /**
+     * Format a ClockEvent timestamp for the Android app.
+     *
+     * The Eloquent datetime cast creates a Carbon in the app timezone (UTC
+     * for API requests), but the stored value is in the device's local
+     * timezone. Using setTimezone() would convert the underlying UTC moment
+     * (adding an hour for Africa/Lagos). Instead, we read the raw database
+     * value and create a Carbon with the correct timezone from the start,
+     * so toISOString() emits the right offset.
+     */
+    private function formatTimestampForApp(ClockEvent $e): ?string
+    {
+        if (!$e->timestamp) {
+            return null;
+        }
+
+        $raw = $e->getRawOriginal('timestamp');
+        $timezone = $e->timezone ?? 'UTC';
+
+        // getRawOriginal returns a Carbon if already cast, or the raw string.
+        // Normalise to a string, then create with the correct timezone.
+        if ($raw instanceof \Carbon\Carbon) {
+            $raw = $raw->format('Y-m-d H:i:s');
+        }
+
+        return Carbon::createFromFormat('Y-m-d H:i:s', $raw, $timezone)
+            ->toISOString();
     }
 }
