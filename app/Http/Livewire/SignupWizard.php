@@ -119,7 +119,7 @@ class SignupWizard extends Component
 
         $plan = Plan::findOrFail($this->planId);
 
-        // Store signup request for admin review (Phase 2 MVP — manual provisioning)
+        // Store signup request for admin review
         \App\Models\SignupRequest::create([
             'plan_id' => $this->planId,
             'company_name' => $this->companyName,
@@ -130,6 +130,7 @@ class SignupWizard extends Component
             'admin_email' => $this->adminEmail,
             'admin_password' => bcrypt($this->adminPassword),
             'status' => 'pending',
+            'source' => \App\Models\SignupRequest::SOURCE_SIGNUP,
         ]);
 
         session()->flash('success', 'Your signup request has been submitted! We will set up your account and contact you within 24 hours.');

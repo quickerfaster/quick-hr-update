@@ -47,6 +47,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>Date</th>
+                            <th>Source</th>
                             <th>Company</th>
                             <th>Plan</th>
                             <th>Subdomain</th>
@@ -60,7 +61,20 @@
                         @foreach ($requests as $req)
                             <tr>
                                 <td>{{ $req->created_at->format('M d, Y') }}</td>
-                                <td><strong>{{ $req->company_name }}</strong></td>
+                                <td>
+                                    @if ($req->source === 'demo')
+                                        <span class="badge bg-info"><i class="fas fa-video me-1"></i>Demo</span>
+                                    @elseif ($req->source === 'manual')
+                                        <span class="badge bg-secondary">Manual</span>
+                                    @else
+                                        <span class="badge bg-primary"><i class="fas fa-rocket me-1"></i>Trial</span>
+                                    @endif
+                                </td>
+                                <td><strong>{{ $req->company_name }}</strong>
+                                    @if ($req->employee_count)
+                                        <br><small class="text-muted">{{ $req->employee_count }} employees</small>
+                                    @endif
+                                </td>
                                 <td><span class="badge bg-primary">{{ $req->plan?->name ?? 'N/A' }}</span></td>
                                 <td><code>{{ $req->subdomain }}.widelyhr.com</code></td>
                                 <td>{{ $req->admin_name }}<br><small class="text-muted">{{ $req->admin_email }}</small></td>

@@ -77,6 +77,7 @@
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
                 <li class="nav-item"><a class="nav-link" href="#pricing">Pricing</a></li>
+                <li class="nav-item"><a class="nav-link" href="/demo">Demo</a></li>
                 <li class="nav-item"><a class="nav-link" href="#contact">Contact</a></li>
                 <li class="nav-item ms-2">
                     <a href="/login" class="btn btn-outline-primary btn-sm">Login</a>
@@ -92,7 +93,7 @@
         <h1>HR & Payroll Made Simple</h1>
         <p class="lead mb-4">Attendance tracking, leave management, payroll processing, and employee self-service — all in one platform built for Nigerian businesses.</p>
         <div class="mt-4">
-            <a href="#contact" class="btn btn-accent btn-lg me-3">Book a Demo</a>
+            <a href="/demo" class="btn btn-accent btn-lg me-3">Book a Demo</a>
             <a href="/signup" class="btn btn-outline-light btn-lg">Start Free Trial</a>
         </div>
     </div>

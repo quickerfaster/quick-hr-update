@@ -92,6 +92,11 @@ Route::get('/signup', function () {
     return view('signup');
 })->name('signup');
 
+// Demo Request
+Route::get('/demo', function () {
+    return view('demo');
+})->name('demo');
+
 
 // Onboarding (post-signup setup wizard)
 Route::get('/onboarding', function () {
