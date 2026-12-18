@@ -57,7 +57,7 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 // Device Registration Management (admin)
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'qf.resolve-company-context'])->group(function () {
     Route::get('/attendance/device-registrations', function () {
         return view('attendance::device-registrations');
     })->name('attendance.device-registrations');
@@ -88,7 +88,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     })->name('attendance.dashboard-kiosk-reports');
 });
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'qf.resolve-company-context'])->group(function () {
 
     Route::get('/attendance/dashboard', function () {
         return view('attendance::dashboard');

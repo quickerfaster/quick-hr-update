@@ -2,7 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'qf.resolve-company-context'])->group(function () {
     Route::get('/organization/dashboard', function () {
         return view('organization::organization.dashboard');
     })->name('organization.dashboard');

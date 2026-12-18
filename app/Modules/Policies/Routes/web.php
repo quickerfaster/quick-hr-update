@@ -7,7 +7,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Modules\Policies\Models\CompanyPolicy;
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'qf.resolve-company-context'])->group(function () {
 
     // List view (explicit route for named route support — back links, active state)
     Route::get('/hr/company-policies', function () {

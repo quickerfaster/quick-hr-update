@@ -6,7 +6,7 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'qf.resolve-company-context'])->group(function () {
 
     // Dashboard overview
     Route::get('/hr/dashboard-loans-overview', function () {

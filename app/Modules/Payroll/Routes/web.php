@@ -177,7 +177,7 @@ Route::middleware([
 
 })->middleware(['auth']);
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'qf.resolve-company-context'])->group(function () {
 
 // Routes for PaySchedule
 

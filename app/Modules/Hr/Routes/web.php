@@ -4,7 +4,7 @@ use Illuminate\Support\Facades\Route;
 
 use App\Modules\Hr\Http\Controllers\EmployeePrintController;
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'qf.resolve-company-context'])->group(function () {
     Route::get('/hr/dashboard', function () {
         return view('hr::dashboard');
     })->name('hr.dashboard');
@@ -143,7 +143,7 @@ Route::middleware(['web', 'auth'])->group(function () {
 | internally with a sidebar step indicator and step-by-step content area.
 | Each step's child Livewire component saves independently.
 */
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'qf.resolve-company-context'])->group(function () {
     Route::get('/onboarding', \App\Modules\Hr\Http\Livewire\Onboarding\EmployeeOnboardingWizard::class)
         ->name('hr.onboarding.wizard');
 });
@@ -172,7 +172,7 @@ Route::middleware([
 // EmployeeProfile, EmployeePosition, and Location — CRUD routes
 // wrapped in web + auth middleware (security fix: were previously unprotected)
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'qf.resolve-company-context'])->group(function () {
 
     // Create Route
     Route::get('attendance-policies/create', function (\Illuminate\Http\Request $request) {

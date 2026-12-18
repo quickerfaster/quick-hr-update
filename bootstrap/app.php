@@ -14,7 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
             \App\Http\Middleware\ResolveTenant::class,
-            'qf.resolve-company-context',
+            // qf.resolve-company-context moved to route groups (after auth)
+            // so it can resolve the user's company via CompanyProvider.
+            // It must run AFTER auth, not in global web.
             'qf.track-page-view',
             \App\Http\Middleware\EnsureModuleDashboardAccess::class,
             \App\Modules\Hr\Http\Middleware\RedirectEssUsersFromAdminViews::class,
