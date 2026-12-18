@@ -46,14 +46,16 @@ class SyncUserToTenantDatabase
 
         $databaseName = $company->database_name;
 
-        // Configure the tenant connection
+        // Configure the tenant connection.
+        // Uses config() instead of env() for reliability in queued jobs
+        // and to respect runtime configuration overrides.
         config(['database.connections.tenant_sync' => [
             'driver' => 'mysql',
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '3306'),
+            'host' => config('database.connections.mysql.host'),
+            'port' => config('database.connections.mysql.port'),
             'database' => $databaseName,
-            'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
+            'username' => config('database.connections.mysql.username'),
+            'password' => config('database.connections.mysql.password'),
         ]]);
 
         DB::purge('tenant_sync');
@@ -101,11 +103,11 @@ class SyncUserToTenantDatabase
 
         config(['database.connections.tenant_sync' => [
             'driver' => 'mysql',
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '3306'),
+            'host' => config('database.connections.mysql.host'),
+            'port' => config('database.connections.mysql.port'),
             'database' => $company->database_name,
-            'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
+            'username' => config('database.connections.mysql.username'),
+            'password' => config('database.connections.mysql.password'),
         ]]);
 
         DB::purge('tenant_sync');

@@ -88,20 +88,25 @@ class ResolveTenant
 
     /**
      * Determine if the given host is a central (non-tenant) domain.
+     *
+     * Central domains use the main database — no database switching or
+     * company context resolution occurs.
+     *
+     * The list of central domains is configured in config/tenancy.php.
+     * Localhost and IP addresses are always treated as central.
      */
     protected function isCentralDomain(string $host): bool
     {
-        $centralDomains = [
-            parse_url(config('app.url'), PHP_URL_HOST),
-            'widelyhr.com',
-            'www.widelyhr.com',
-            'hr-consuming-app.test',
-        ];
-
-        // Also treat localhost and IP addresses as central
+        // Always treat localhost and IP addresses as central
         if ($host === 'localhost' || $host === '127.0.0.1' || filter_var($host, FILTER_VALIDATE_IP)) {
             return true;
         }
+
+        // Build the central domain list from config + app.url
+        $centralDomains = array_merge(
+            config('tenancy.central_domains', []),
+            [parse_url(config('app.url'), PHP_URL_HOST)],
+        );
 
         return in_array($host, array_filter($centralDomains));
     }

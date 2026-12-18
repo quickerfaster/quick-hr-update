@@ -19,10 +19,17 @@ class DatabasePool extends Model
 
     /**
      * Get the next available database from the pool.
+     *
+     * Uses lockForUpdate() to prevent race conditions when two signups
+     * are provisioned simultaneously. Without the lock, both jobs could
+     * read the same row as "available" before either marks it "assigned",
+     * causing two companies to share one database.
      */
     public static function getNextAvailable(): ?self
     {
-        return static::where('status', 'available')->first();
+        return static::where('status', 'available')
+            ->lockForUpdate()
+            ->first();
     }
 
     /**
