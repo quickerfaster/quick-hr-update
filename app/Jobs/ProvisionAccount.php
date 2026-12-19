@@ -170,9 +170,7 @@ class ProvisionAccount implements ShouldQueue
      */
     protected function runMigrations(string $databaseName): void
     {
-        // Switch to client database and run migrations.
-        // Uses config() instead of env() for reliability in queued jobs
-        // and to respect runtime configuration overrides.
+        // Switch to client database connection
         config(['database.connections.client' => [
             'driver' => 'mysql',
             'host' => config('database.connections.mysql.host'),
@@ -184,22 +182,25 @@ class ProvisionAccount implements ShouldQueue
 
         DB::purge('client');
 
-        // Run ALL registered migrations on the tenant database.
-        //
-        // We do NOT pass --path because every module and the library
-        // already register their migration paths via loadMigrationsFrom()
-        // in their service providers. Using --path would restrict which
-        // migrations run and break the natural timestamp ordering.
-        //
-        // The migrations table in the tenant DB is empty, so all
-        // registered migrations will run in order.
-        Artisan::call('migrate', [
-            '--database' => 'client',
-            '--force' => true,
-        ]);
+        // Use the Migrator directly to ensure ALL registered migration
+        // paths (from all service providers' loadMigrationsFrom() calls)
+        // are discovered and run on the client connection.
+        // This mirrors how the migrate Artisan command discovers paths.
+        /** @var \Illuminate\Database\Migrations\Migrator $migrator */
+        $migrator = app('migrator');
+
+        $paths = array_merge(
+            $migrator->paths(),
+            [database_path('migrations')]
+        );
+
+        $migrator->usingConnection('client', function () use ($migrator, $paths) {
+            $migrator->run($paths);
+        });
 
         Log::info('Migrations completed', [
             'database' => $databaseName,
+            'paths_count' => count($paths),
         ]);
     }
 

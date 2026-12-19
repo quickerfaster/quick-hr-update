@@ -247,7 +247,7 @@ class TenantMiddlewareTest extends TestCase
     {
         $content = file_get_contents($this->jobPath('ProvisionAccount.php'));
         $this->assertStringContainsString('runMigrations', $content);
-        $this->assertStringContainsString("Artisan::call('migrate'", $content);
+        $this->assertStringContainsString("app('migrator')", $content);
     }
 
     #[Test]
