@@ -228,6 +228,20 @@ class ProvisionAccount implements ShouldQueue
             }
         }
 
+        // Library migrations (vendor/quickerfaster/ui-library/Database/Migrations)
+        // contains documents, workflows, notifications, exports, imports,
+        // announcements, and other core tables used by tenant modules.
+        $libraryPath = base_path('vendor/quickerfaster/ui-library/Database/Migrations');
+        if (is_dir($libraryPath)) {
+            $paths[] = 'vendor/quickerfaster/ui-library/Database/Migrations';
+        }
+
+        // Library dependencies migrations (roles, users, jobs, etc.)
+        $depsPath = base_path('vendor/quickerfaster/ui-library/dependencies/database/migrations');
+        if (is_dir($depsPath)) {
+            $paths[] = 'vendor/quickerfaster/ui-library/dependencies/database/migrations';
+        }
+
         return $paths;
     }
 }
