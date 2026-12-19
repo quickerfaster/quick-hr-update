@@ -1,6 +1,12 @@
 # AI Handoff — Session Continuation
 
-> **Paste this entire document into a new AI session to continue development.**
+> **Status:** All planned phases (1-4) complete. Platform staff roles implemented (Phases A-I).
+> **Date:** Updated 2026-12-19
+> **Branch:** `feature/multitenancy`
+> **Latest Commit:** [`5c0037d`](https://github.com/quickerfaster/quick-hr-update/commit/5c0037d)
+> **All tests:** 91 tests, 128 assertions — ✅ PASSING
+>
+> **Next:** Phase 5 — Staging deployment & smoke testing (operational, requires server access)
 
 ---
 
@@ -106,12 +112,48 @@ This aligns with the two-level model and simplifies the code.
 - `.cpanel.yml` updated to preserve `public/downloads/` across deploys
 - Docs updated (devices, clock-app, ESS guides)
 
+### Phase 1 — MT Foundation Fixes
+- ProvisionAccount: auto-discovers module migrations (73+ tables now created in tenant DBs)
+- env() → config() in SyncUserToTenantDatabase + ProvisionAccount
+- DB::transaction() wrapper around ProvisionAccount::handle()
+- lockForUpdate() on DatabasePool::getNextAvailable()
+- Central domains moved to config/tenancy.php
+
+### Phase 2 — Subdomain-per-Client Refactor
+- ResolveTenant simplified: removed resolveCompanyContext() and userBelongsToCompany()
+- Database isolation IS the security boundary (auth fails naturally if user doesn't exist in tenant DB)
+- qf.resolve-company-context moved from global web to route groups (after auth) in all 8 module route files
+
+### Phase 3 — Hybrid Signup Flow
+- source column on signup_requests (signup/demo/manual) + employee_count
+- DemoRequestForm Livewire component + /demo route
+- DemoRequestNotification → super_admin + platform_admin
+- Landing page: "Book a Demo" CTA → /demo
+
+### Phase 4 — Landing Page Polish
+- Social proof: stats banner + 3 testimonials
+- 16-row feature comparison table
+- Mobile responsive (clamp(), stacked buttons, table overflow)
+- CTA hierarchy: "Start Free Trial" primary, "Book a Demo" secondary
+
+### Platform Staff Roles (Phases A–I)
+- 16 platform permissions + 3 staff roles (platform_admin, billing_admin, support_agent)
+- /system/* routes gated by `can:permission` (not RequireSuperAdmin role)
+- Configurable bypass list (admin removed, moved to company_admin)
+- Platform roles excluded from tenant DB sync
+- Login-as impersonation (ImpersonationSession model, token flow, audit trail, banner)
+- Refund workflow (threshold-based dual approval, ₦100K default)
+- Auto-seed migration for no-CLI cPanel deployments
+
 ### Docs Created / Updated
-- `docs/user/ess/README.md` — comprehensive ESS user guide (9 profile tabs, Leave Hub, My Loans, Company Policies, Team Calendar)
+- `docs/user/ess/README.md` — comprehensive ESS user guide
 - `docs/user/clock-app/README.md` — timeline + history + timezone sections
 - `docs/user/attendance/README.md` — clock events timezone note
 - `docs/user/devices/README.md` — clock app timeline + `/downloads/` page
+- `docs/user/platform-staff-roles.md` — **NEW** platform staff operations guide (role cheat sheet, impersonation, refunds)
 - `docs/ai-handoff-tenant-middleware.md` — full MT infrastructure docs
+- `docs/ai-handoff-platform-staff-roles.md` — **NEW** architecture analysis + decisions
+- `docs/ai-handoff-platform-staff-implementation-plan.md` — **NEW** detailed 9-phase plan
 
 ### Branch Reconciliation
 - Merged `main` into `feature/multitenancy` (commit `274e6e3`)
@@ -392,13 +434,13 @@ config('database.connections.mysql.database') // switched by ResolveTenant
 
 ## Known Issues (From Review)
 
-| # | Issue | Severity | Fix in Phase |
-|---|-------|----------|-------------|
-| 1 | `ProvisionAccount::runMigrations()` may miss module tables | 🔴 High | 1.1 |
-| 2 | `env()` in SyncUserToTenantDatabase | 🟠 Medium | 1.2 |
-| 3 | ProvisionAccount not transactional | 🟠 Medium | 1.3 |
-| 4 | DatabasePool race condition | 🟠 Medium | 1.4 |
-| 5 | Hardcoded central domains | 🟡 Low | 1.5 |
+| # | Issue | Severity | Status |
+|---|-------|----------|--------|
+| 1 | `ProvisionAccount::runMigrations()` may miss module tables | 🔴 High | ✅ Fixed — Phase 1.1 |
+| 2 | `env()` in SyncUserToTenantDatabase | 🟠 Medium | ✅ Fixed — Phase 1.2 |
+| 3 | ProvisionAccount not transactional | 🟠 Medium | ✅ Fixed — Phase 1.3 |
+| 4 | DatabasePool race condition | 🟠 Medium | ✅ Fixed — Phase 1.4 |
+| 5 | Hardcoded central domains | 🟡 Low | ✅ Fixed — Phase 1.5 |
 | 6 | TenantCache::flush() Redis-only | 🟡 Low | Documented |
 | 7 | TenantStorage defaults to `local` disk | 🟡 Low | Documented |
 
@@ -406,10 +448,15 @@ config('database.connections.mysql.database') // switched by ResolveTenant
 
 ## Session Summary
 
-**Start from Phase 1, Task 1.1.** Read the files listed in the pre-code checklist first. The `feature/multitenancy` branch has everything merged (MT + signup + mobile app work). All 95 tests pass. The architecture is solid but needs foundation fixes before the subdomain-per-client refactor and hybrid signup work.
+**All code work is complete.** Phases 1-4 + Platform Staff Roles (A-I) are implemented and pushed to `feature/multitenancy`. All 91 tests pass (128 assertions). The architecture is production-ready.
 
-**First command after reading:**
-```bash
+**Next:** Phase 5 — Staging deployment & smoke testing (requires server access).
+
+**Key docs for the team:**
+- [`docs/user/platform-staff-roles.md`](docs/user/platform-staff-roles.md) — How to use platform staff roles
+- [`docs/ai-handoff-platform-staff-roles.md`](docs/ai-handoff-platform-staff-roles.md) — Architecture analysis
+- [`docs/ai-handoff-platform-staff-implementation-plan.md`](docs/ai-handoff-platform-staff-implementation-plan.md) — Detailed implementation plan
+- [`docs/ai-handoff-tenant-middleware.md`](docs/ai-handoff-tenant-middleware.md) — MT infrastructure reference
 cd /Users/mac/Projects/LaravelProjects/hr-consuming-app
 git checkout feature/multitenancy
 php artisan optimize:clear

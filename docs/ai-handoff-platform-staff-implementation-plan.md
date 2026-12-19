@@ -1,6 +1,6 @@
 # Platform Staff Roles — Detailed Implementation Plan
 
-> **Status:** Ready for implementation
+> **Status:** ✅ Implemented (Phases A–I complete, 91 tests passing)
 > **Date:** 2026-12-19
 > **Branch:** `feature/multitenancy`
 > **Predecessor:** [`ai-handoff-platform-staff-roles.md`](ai-handoff-platform-staff-roles.md) (analysis + decisions)
