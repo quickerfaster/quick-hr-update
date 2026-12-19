@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // so it can resolve the user's company via CompanyProvider.
             // It must run AFTER auth, not in global web.
             'qf.track-page-view',
+            \App\Http\Middleware\ImpersonationBanner::class,
             \App\Http\Middleware\EnsureModuleDashboardAccess::class,
             \App\Modules\Hr\Http\Middleware\RedirectEssUsersFromAdminViews::class,
             \App\Modules\Attendance\Http\Middleware\SetUserTimezone::class,

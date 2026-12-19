@@ -97,6 +97,28 @@ Route::get('/demo', function () {
     return view('demo');
 })->name('demo');
 
+// ── Impersonation (Login-as for support) ────────────────────────
+// Start impersonation — central domain only (support agent action)
+Route::post('/system/impersonate/{userId}', [\App\Http\Controllers\ImpersonationController::class, 'start'])
+    ->middleware(['web', 'auth']);
+
+// Complete impersonation — tenant subdomain (token from start)
+Route::get('/impersonation/{token}', [\App\Http\Controllers\ImpersonationController::class, 'login'])
+    ->middleware(['web']);
+
+// End impersonation — tenant subdomain (button in banner)
+Route::post('/impersonation/end', [\App\Http\Controllers\ImpersonationController::class, 'end'])
+    ->middleware(['web', 'auth']);
+
+// ── Refund Workflow ──────────────────────────────────────────────
+Route::post('/system/refunds', [\App\Http\Controllers\RefundController::class, 'store'])
+    ->middleware(['web', 'auth', 'can:initiate_refunds']);
+
+Route::post('/system/refunds/{id}/approve', [\App\Http\Controllers\RefundController::class, 'approve'])
+    ->middleware(['web', 'auth', 'can:approve_refunds']);
+
+Route::post('/system/refunds/{id}/reject', [\App\Http\Controllers\RefundController::class, 'reject'])
+    ->middleware(['web', 'auth', 'can:approve_refunds']);
 
 // Onboarding (post-signup setup wizard)
 Route::get('/onboarding', function () {
