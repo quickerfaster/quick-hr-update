@@ -195,6 +195,14 @@ class ProvisionAccount implements ShouldQueue
         );
 
         $migrator->usingConnection('client', function () use ($migrator, $paths) {
+            // Ensure the migrations tracking table exists in the tenant DB.
+            // The MigrateCommand does this automatically, but when calling
+            // the Migrator directly, we must create the repository first.
+            $repository = $migrator->getRepository();
+            if (!$repository->repositoryExists()) {
+                $repository->createRepository();
+            }
+
             $migrator->run($paths);
         });
 
