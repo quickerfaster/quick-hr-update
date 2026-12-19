@@ -62,11 +62,11 @@ class FortifyServiceProvider extends ServiceProvider
 
                     return match (true) {
                         // ESS employees → My Portal
-                        $user->hasRole('employee') && !$user->hasAnyRole(['super_admin', 'admin', 'company_admin'])
+                        $user->hasRole('employee') && !$user->hasAnyRole(['super_admin', 'company_admin'])
                             => redirect()->intended('/hr/my-portal'),
 
                         // Admins → Admin dashboard (user/role/permission management)
-                        $user->hasAnyRole(['super_admin', 'admin', 'company_admin'])
+                        $user->hasAnyRole(['super_admin', 'company_admin'])
                             => redirect()->intended('/admin/dashboard'),
 
                         // Payroll officers → Payroll dashboard (full config + processing view)

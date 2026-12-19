@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Models\DatabasePool;
+use App\Support\PlatformRoles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -22,6 +23,10 @@ use Illuminate\Support\Facades\Log;
  * The ProvisionAccount job already handles the initial admin user
  * replication. This listener handles subsequent users (invited employees,
  * manually created users, etc.).
+ *
+ * Platform staff roles (super_admin, platform_admin, billing_admin,
+ * support_agent) are NEVER synced to tenant databases — they operate
+ * above all clients and exist only in the main database.
  */
 class SyncUserToTenantDatabase
 {
@@ -33,6 +38,11 @@ class SyncUserToTenantDatabase
      */
     public static function sync(object $user, int $companyId): void
     {
+        // Platform staff never sync to tenant databases
+        if (self::isPlatformStaff($user)) {
+            return;
+        }
+
         // Find the company's database name
         $company = \App\Modules\Hr\Models\Company::find($companyId);
 
@@ -95,6 +105,10 @@ class SyncUserToTenantDatabase
      */
     public static function remove(object $user, int $companyId): void
     {
+        if (self::isPlatformStaff($user)) {
+            return;
+        }
+
         $company = \App\Modules\Hr\Models\Company::find($companyId);
 
         if (!$company || empty($company->database_name)) {
@@ -126,5 +140,14 @@ class SyncUserToTenantDatabase
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Check if a user has any platform staff role.
+     */
+    protected static function isPlatformStaff(object $user): bool
+    {
+        return method_exists($user, 'hasAnyRole')
+            && $user->hasAnyRole(PlatformRoles::ROLES);
     }
 }

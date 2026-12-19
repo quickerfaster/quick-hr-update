@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Listeners\SyncUserToTenantDatabase;
 use App\Models\User;
+use App\Support\PlatformRoles;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -28,6 +29,11 @@ class UserTenantSyncObserver
      */
     public function created(User $user): void
     {
+        // Platform staff never sync to tenant databases
+        if ($this->isPlatformStaff($user)) {
+            return;
+        }
+
         if (empty($user->company_id)) {
             return;
         }
@@ -79,6 +85,11 @@ class UserTenantSyncObserver
      */
     public function deleted(User $user): void
     {
+        // Platform staff never sync to tenant databases
+        if ($this->isPlatformStaff($user)) {
+            return;
+        }
+
         if (empty($user->company_id)) {
             return;
         }
@@ -89,5 +100,13 @@ class UserTenantSyncObserver
         ]);
 
         SyncUserToTenantDatabase::remove($user, (int) $user->company_id);
+    }
+
+    /**
+     * Check if the user has any platform staff role.
+     */
+    protected function isPlatformStaff(User $user): bool
+    {
+        return $user->hasAnyRole(PlatformRoles::ROLES);
     }
 }

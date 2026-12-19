@@ -20,8 +20,8 @@ class EnsureModuleDashboardAccess
             return $next($request);
         }
 
-        // super_admin and admin can access everything — skip all checks
-        if ($user->hasAnyRole(['super_admin', 'admin', 'company_admin'])) {
+        // super_admin and company_admin can access everything — skip all checks
+        if ($user->hasAnyRole(['super_admin', 'company_admin'])) {
             return $next($request);
         }
 
@@ -79,7 +79,7 @@ class EnsureModuleDashboardAccess
         }
 
         // Admins → Admin dashboard
-        if ($user->hasAnyRole(['super_admin', 'admin', 'company_admin'])) {
+        if ($user->hasAnyRole(['super_admin', 'company_admin'])) {
             return redirect('/admin/dashboard')
                 ->with('warning', 'Access restricted. Redirected to admin dashboard.');
         }

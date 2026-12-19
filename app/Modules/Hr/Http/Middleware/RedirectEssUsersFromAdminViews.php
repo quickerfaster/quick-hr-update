@@ -44,7 +44,7 @@ class RedirectEssUsersFromAdminViews
         // Only redirect users who have ONLY the 'employee' role (no management/privileged roles).
         // Management roles are defined in Modules/Hr/Config/ess.php for easy customization.
         $managementRoles = config('ess.management_roles', [
-            'admin', 'super_admin', 'hr_manager', 'company_admin',
+            'company_admin', 'super_admin', 'hr_manager', 'company_admin',
             'hr_officer', 'manager', 'supervisor',
         ]);
 

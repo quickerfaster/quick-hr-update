@@ -495,7 +495,7 @@ return [
       'icon' => 'fas fa-money-bill-wave',
       'url' => '/payroll/salary-structure/{id}',
       'action' => 'salary_structure',
-      'requiredRole' => ['payroll_officer', 'hr_manager', 'admin', 'super_admin', 'company_admin'],
+      'requiredRole' => ['payroll_officer', 'hr_manager', 'company_admin', 'super_admin', 'company_admin'],
     ],
   ],
   'switchViews' => [

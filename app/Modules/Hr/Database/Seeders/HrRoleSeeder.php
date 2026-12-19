@@ -37,6 +37,10 @@ class HrRoleSeeder extends Seeder
     protected array $roles = [
         'super_admin',
         'company_admin',
+        // Platform staff roles (central-domain only, created by library RoleSeeder)
+        'platform_admin',
+        'billing_admin',
+        'support_agent',
         'hr_manager',
         'hr_officer',
         'payroll_officer',
@@ -370,7 +374,8 @@ class HrRoleSeeder extends Seeder
 
             // Only assign if the role doesn't already have all permissions
             // (protects super_admin / company_admin from being narrowed)
-            if (in_array($roleName, ['super_admin', 'company_admin'], true)) {
+            // Platform staff roles are seeded by the library RoleSeeder — skip
+            if (in_array($roleName, ['super_admin', 'company_admin', 'platform_admin', 'billing_admin', 'support_agent'], true)) {
                 continue;
             }
 

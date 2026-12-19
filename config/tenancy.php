@@ -4,6 +4,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Demo Notification Roles
+    |--------------------------------------------------------------------------
+    | Roles that receive notifications when a prospect submits a demo
+    | request via /demo. Defaults to super_admin + platform_admin.
+    */
+    'demo_notification_roles' => ['super_admin', 'platform_admin'],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Refund Approval Threshold
+    |--------------------------------------------------------------------------
+    | Maximum refund amount (in Naira) that billing_admin can process
+    | without super_admin approval. Above this threshold, dual approval
+    | is required.
+    */
+    'refund_approval_threshold' => env('REFUND_APPROVAL_THRESHOLD', 100000),
+
+    /*
+    |--------------------------------------------------------------------------
     | Central Domains
     |--------------------------------------------------------------------------
     |

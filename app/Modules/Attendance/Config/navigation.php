@@ -9,7 +9,7 @@ return [
             'route' => NULL,
             'url' => 'attendance/dashboard',
             'permission' => 'view_attendance_dashboard',
-            'roles' => ['super_admin', 'admin', 'company_admin', 'hr_manager', 'hr_officer'],
+            'roles' => ['super_admin', 'company_admin', 'hr_manager', 'hr_officer'],
         ],
         'devices' => [
             'label' => 'Devices',

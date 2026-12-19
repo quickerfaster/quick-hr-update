@@ -206,7 +206,7 @@ return [
         ],
     ],
 
-    'roles'       => ['employee', 'manager', 'admin', 'hr_manager'],
+    'roles'       => ['employee', 'manager', 'company_admin', 'hr_manager'],
     'layout'      => [
         'columns' => 12,
         'gutter'  => 3,

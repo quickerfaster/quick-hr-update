@@ -62,9 +62,10 @@ class DemoRequestForm extends Component
         ]);
 
         // Notify all super admins about the demo request
-        $superAdmins = User::role('super_admin')->get();
+        $notifyRoles = config('tenancy.demo_notification_roles', ['super_admin', 'platform_admin']);
+        $recipients = User::role($notifyRoles)->get();
 
-        foreach ($superAdmins as $admin) {
+        foreach ($recipients as $admin) {
             $admin->notify(new DemoRequestNotification(
                 $this->companyName,
                 $this->contactName,

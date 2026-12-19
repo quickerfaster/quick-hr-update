@@ -9,7 +9,7 @@ return [
             'route' => NULL,
             'url' => 'hr/dashboard',
             'permission' => 'view_hidden_dashboard',
-            'roles' => ['super_admin', 'admin', 'company_admin'],
+            'roles' => ['super_admin', 'company_admin'],
         ],
         'my-portal' => [
             'label' => 'My Portal',
@@ -27,7 +27,7 @@ return [
             'route' => NULL,
             'url' => 'hr/onboarding-overview',
             'permission' => 'view_invitation',
-            'roles' => ['hr_manager', 'hr_officer', 'recruiter', 'super_admin', 'admin', 'company_admin'],
+            'roles' => ['hr_manager', 'hr_officer', 'recruiter', 'super_admin', 'company_admin'],
         ],
         'people' => [
             'label' => 'People',
@@ -36,7 +36,7 @@ return [
             'route' => NULL,
             'url' => 'hr/dashboard-people-overview',
             'permission' => 'view_people_overview',
-            'roles' => ['hr_manager', 'hr_officer', 'manager', 'supervisor', 'recruiter', 'super_admin', 'admin', 'company_admin'],
+            'roles' => ['hr_manager', 'hr_officer', 'manager', 'supervisor', 'recruiter', 'super_admin', 'company_admin'],
         ],
         'manage' => [
             'label' => 'Manage',
@@ -45,7 +45,7 @@ return [
             'route' => NULL,
             'url' => 'hr/dashboard-manage-overview',
             'permission' => 'view_manage_overview',
-            'roles' => ['hr_manager', 'hr_officer', 'recruiter', 'super_admin', 'admin', 'company_admin'],
+            'roles' => ['hr_manager', 'hr_officer', 'recruiter', 'super_admin', 'company_admin'],
         ],
         'Organization' => [
             'label' => 'Organization',
@@ -54,7 +54,7 @@ return [
             'route' => NULL,
             'url' => 'hr/dashboard-organization-overview',
             'permission' => 'view_organization_overview',
-            'roles' => ['hr_manager', 'hr_officer', 'recruiter', 'super_admin', 'admin', 'company_admin'],
+            'roles' => ['hr_manager', 'hr_officer', 'recruiter', 'super_admin', 'company_admin'],
         ],
         'policies' => [
             'label' => 'Policies',
@@ -63,7 +63,7 @@ return [
             'route' => NULL,
             'url' => 'hr/dashboard-policies-overview',
             'permission' => 'view_company_policy',
-            'roles' => ['hr_manager', 'hr_officer', 'super_admin', 'admin', 'company_admin'],
+            'roles' => ['hr_manager', 'hr_officer', 'super_admin', 'company_admin'],
         ],
         'loans' => [
             'label' => 'Loans',
@@ -72,7 +72,7 @@ return [
             'route' => NULL,
             'url' => 'hr/dashboard-loans-overview',
             'permission' => 'view_loan',
-            'roles' => ['hr_manager', 'hr_officer', 'finance_manager', 'super_admin', 'admin', 'company_admin'],
+            'roles' => ['hr_manager', 'hr_officer', 'finance_manager', 'super_admin', 'company_admin'],
         ],
     ],
     'contexts' => [
