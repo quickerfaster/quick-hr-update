@@ -90,13 +90,13 @@
                                 </td>
                                 <td>
                                     @if ($req->status === 'pending')
-                                        <form method="POST" action="/admin/signup-requests/{{ $req->id }}/approve" class="d-inline">
+                                        <form method="POST" action="/system/signup-requests/{{ $req->id }}/approve" class="d-inline">
                                             @csrf
                                             <button class="btn btn-sm btn-success" title="Approve">
                                                 <i class="fas fa-check"></i>
                                             </button>
                                         </form>
-                                        <form method="POST" action="/admin/signup-requests/{{ $req->id }}/reject" class="d-inline">
+                                        <form method="POST" action="/system/signup-requests/{{ $req->id }}/reject" class="d-inline">
                                             @csrf
                                             <button class="btn btn-sm btn-danger" title="Reject">
                                                 <i class="fas fa-times"></i>
