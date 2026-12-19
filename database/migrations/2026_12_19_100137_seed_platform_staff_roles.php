@@ -83,8 +83,11 @@ return new class extends Migration
         $superAdmin = Role::firstOrCreate(['name' => 'super_admin', 'guard_name' => 'web']);
         $superAdmin->givePermissionTo(Permission::all());
 
-        // ── 4. Migrate admin users to company_admin ───────────────
-        $adminRole = Role::findByName('admin', 'web');
+        // ── 4. Migrate admin users to company_admin (defensive) ─────
+        // The admin role may not exist (already deleted in main DB,
+        // never created in tenant DB). Use firstOrCreate instead of
+        // findByName to avoid throwing an exception.
+        $adminRole = Role::where('name', 'admin')->where('guard_name', 'web')->first();
 
         if ($adminRole) {
             $adminUsers = User::role('admin')->get();
