@@ -184,64 +184,23 @@ class ProvisionAccount implements ShouldQueue
 
         DB::purge('client');
 
-        // Discover all migration paths: core + all active modules
-        $paths = $this->discoverMigrationPaths();
-
+        // Run ALL registered migrations on the tenant database.
+        //
+        // We do NOT pass --path because every module and the library
+        // already register their migration paths via loadMigrationsFrom()
+        // in their service providers. Using --path would restrict which
+        // migrations run and break the natural timestamp ordering.
+        //
+        // The migrations table in the tenant DB is empty, so all
+        // registered migrations will run in order.
         Artisan::call('migrate', [
             '--database' => 'client',
             '--force' => true,
-            '--path' => $paths,
         ]);
 
         Log::info('Migrations completed', [
             'database' => $databaseName,
-            'paths_count' => count($paths),
         ]);
     }
 
-    /**
-     * Discover all migration paths that should run on tenant databases.
-     *
-     * Includes:
-     *   - database/migrations (core Laravel + app migrations)
-     *   - app/Modules/* /Database/Migrations (all active module migrations)
-     *
-     * @return array<int, string>
-     */
-    protected function discoverMigrationPaths(): array
-    {
-        $paths = ['database/migrations'];
-
-        $modulesPath = app_path('Modules');
-        if (!is_dir($modulesPath)) {
-            return $paths;
-        }
-
-        foreach (scandir($modulesPath) as $module) {
-            if ($module === '.' || $module === '..') {
-                continue;
-            }
-
-            $migrationPath = app_path("Modules/{$module}/Database/Migrations");
-            if (is_dir($migrationPath)) {
-                $paths[] = "app/Modules/{$module}/Database/Migrations";
-            }
-        }
-
-        // Library migrations (vendor/quicker-faster/ui-library/Database/Migrations)
-        // contains documents, workflows, notifications, exports, imports,
-        // announcements, and other core tables used by tenant modules.
-        $libraryPath = base_path('vendor/quicker-faster/ui-library/Database/Migrations');
-        if (is_dir($libraryPath)) {
-            $paths[] = 'vendor/quicker-faster/ui-library/Database/Migrations';
-        }
-
-        // Library dependencies migrations (roles, users, jobs, etc.)
-        $depsPath = base_path('vendor/quicker-faster/ui-library/dependencies/database/migrations');
-        if (is_dir($depsPath)) {
-            $paths[] = 'vendor/quicker-faster/ui-library/dependencies/database/migrations';
-        }
-
-        return $paths;
-    }
 }
