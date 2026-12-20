@@ -12,8 +12,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // ResolveTenant MUST run BEFORE StartSession (i.e. prepended to the
+        // web group, not appended). It switches the default DB connection to
+        // the tenant database. If it runs after StartSession, the session is
+        // read from the central DB but saved to the tenant DB (the connection
+        // is switched mid-request), so the session/CSRF token is lost between
+        // the login GET and POST → HTTP 419 "Page Expired".
+        $middleware->prependToGroup('web', \App\Http\Middleware\ResolveTenant::class);
+
         $middleware->web(append: [
-            \App\Http\Middleware\ResolveTenant::class,
             // qf.resolve-company-context moved to route groups (after auth)
             // so it can resolve the user's company via CompanyProvider.
             // It must run AFTER auth, not in global web.

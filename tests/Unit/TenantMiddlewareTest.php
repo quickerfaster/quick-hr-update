@@ -45,6 +45,16 @@ class TenantMiddlewareTest extends TestCase
         $tenantPos = strpos($content, 'ResolveTenant::class');
         $this->assertNotFalse($tenantPos, 'ResolveTenant::class not found in bootstrap/app.php');
 
+        // It MUST be prepended to the web group, so it runs BEFORE StartSession.
+        // If appended, the DB connection is switched mid-request: the session is
+        // read from the central DB but saved to the tenant DB, losing the CSRF
+        // token between the login GET and POST (HTTP 419 "Page Expired").
+        $this->assertStringContainsString(
+            "prependToGroup('web', \\App\\Http\\Middleware\\ResolveTenant::class)",
+            $content,
+            'ResolveTenant must be prepended to the web group (before StartSession)'
+        );
+
         // After Phase 2 refactor: qf.resolve-company-context is moved from
         // global web to route groups (after auth). It should NOT appear in
         // the global web middleware stack.
