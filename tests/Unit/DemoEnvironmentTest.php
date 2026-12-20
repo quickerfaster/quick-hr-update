@@ -66,7 +66,9 @@ class DemoEnvironmentTest extends TestCase
     #[Test]
     public function database_pool_routes_are_registered_with_permission()
     {
-        $content = file_get_contents($this->routesPath('web.php'));
+        // The routes live in the library's System routes file (BEFORE the
+        // /{module}/{view}/{id?} catch-all), so they aren't swallowed by it.
+        $content = file_get_contents($this->librarySystemRoutesPath());
         $this->assertStringContainsString("'/system/database-pool'", $content);
         $this->assertStringContainsString("'/system/database-pool/add'", $content);
         $this->assertStringContainsString('can:manage_database_pool', $content);
