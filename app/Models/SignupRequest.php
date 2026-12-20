@@ -29,6 +29,12 @@ class SignupRequest extends Model
      */
     public const STATUS_CONVERTED = 'converted';
 
+    /**
+     * Status while a request is claimed and its provisioning job is running.
+     * Set atomically on approve/convert to block double-submits.
+     */
+    public const STATUS_PROCESSING = 'processing';
+
     public function plan()
     {
         return $this->belongsTo(Plan::class);
@@ -55,6 +61,11 @@ class SignupRequest extends Model
     public function isPending(): bool
     {
         return $this->status === 'pending';
+    }
+
+    public function isProcessing(): bool
+    {
+        return $this->status === self::STATUS_PROCESSING;
     }
 
     public function isDemo(): bool

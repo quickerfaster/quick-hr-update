@@ -7,6 +7,7 @@ use App\Models\SignupRequest;
 use App\Models\Subscription;
 use App\Notifications\WelcomeNotification;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -16,19 +17,45 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Hash;
 
-class ProvisionAccount implements ShouldQueue
+class ProvisionAccount implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 1;
 
+    /**
+     * Release the unique lock after 5 minutes even if the worker dies,
+     * so a stuck lock can never block a legitimate retry forever.
+     */
+    public int $uniqueFor = 300;
+
     public function __construct(
         protected int $signupRequestId
     ) {}
 
+    /**
+     * Only one ProvisionAccount job per signup may be queued at a time —
+     * a second dispatch (e.g. a rapid double-click) is ignored.
+     */
+    public function uniqueId(): string
+    {
+        return 'provision-signup-' . $this->signupRequestId;
+    }
+
     public function handle(): void
     {
         $signup = SignupRequest::findOrFail($this->signupRequestId);
+
+        // Idempotency guard: never re-provision a request that has already
+        // reached a final state.
+        if (in_array($signup->status, ['approved', 'rejected', 'converted'], true)) {
+            Log::info('ProvisionAccount skipped — request already finalised', [
+                'signup_id' => $signup->id,
+                'status' => $signup->status,
+            ]);
+
+            return;
+        }
 
         Log::info('Provisioning account', [
             'signup_id' => $signup->id,

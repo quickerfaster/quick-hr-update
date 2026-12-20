@@ -95,6 +95,10 @@
                                 <td>
                                     @if ($req->status === 'pending')
                                         <span class="badge bg-warning">Pending</span>
+                                    @elseif ($req->status === 'processing')
+                                        <span class="badge bg-secondary">
+                                            <span class="spinner-border spinner-border-sm me-1" role="status"></span>Processing
+                                        </span>
                                     @elseif ($req->status === 'approved')
                                         <span class="badge bg-success">Approved</span>
                                     @elseif ($req->status === 'converted')
@@ -148,5 +152,17 @@
             </div>
         @endif
     </div>
+
+    {{-- Prevent double-submits: disable buttons once a form is submitted.
+         (Server-side, approve/convert atomically claim the request too.) --}}
+    <script>
+        document.querySelectorAll('form').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                form.querySelectorAll('button').forEach(function (btn) {
+                    btn.disabled = true;
+                });
+            });
+        });
+    </script>
 </body>
 </html>

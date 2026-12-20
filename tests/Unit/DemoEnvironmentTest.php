@@ -128,6 +128,34 @@ class DemoEnvironmentTest extends TestCase
     }
 
     #[Test]
+    public function signup_request_has_processing_status()
+    {
+        $content = file_get_contents($this->modelPath('SignupRequest.php'));
+        $this->assertStringContainsString("STATUS_PROCESSING = 'processing'", $content);
+        $this->assertStringContainsString('function isProcessing', $content);
+    }
+
+    #[Test]
+    public function approve_and_convert_atomically_claim_the_request()
+    {
+        // Both routes must atomically flip pending → processing so a rapid
+        // double-click cannot dispatch the job twice.
+        $content = file_get_contents($this->librarySystemRoutesPath());
+        $this->assertStringContainsString("->where('status', 'pending')", $content);
+        $this->assertStringContainsString("->update(['status' => 'processing'])", $content);
+        $this->assertStringContainsString('already being processed', $content);
+    }
+
+    #[Test]
+    public function provision_account_is_unique_and_idempotent()
+    {
+        $content = file_get_contents($this->jobPath('ProvisionAccount.php'));
+        $this->assertStringContainsString('ShouldBeUnique', $content);
+        $this->assertStringContainsString('function uniqueId', $content);
+        $this->assertStringContainsString('request already finalised', $content);
+    }
+
+    #[Test]
     public function signup_requests_view_has_convert_button_and_converted_tab()
     {
         $content = file_get_contents($this->viewPath('admin/signup-requests.blade.php'));
