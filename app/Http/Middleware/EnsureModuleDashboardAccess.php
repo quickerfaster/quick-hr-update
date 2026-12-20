@@ -56,7 +56,18 @@ class EnsureModuleDashboardAccess
         foreach ($moduleRoleMap as $prefix => $allowedRoles) {
             if (str_starts_with($path, $prefix)) {
                 if (!$user->hasAnyRole($allowedRoles)) {
-                    return $this->redirectToAppropriateDashboard($user);
+                    $redirect = $this->redirectToAppropriateDashboard($user);
+
+                    // Prevent redirect loops: if the redirect target is the
+                    // current path (e.g. a role-less user being sent to
+                    // /hr/my-portal from /hr/my-portal), let the request
+                    // through instead of looping forever.
+                    $target = trim(parse_url($redirect->getTargetUrl(), PHP_URL_PATH) ?? '', '/');
+                    if ($target === $path) {
+                        return $next($request);
+                    }
+
+                    return $redirect;
                 }
 
                 // Matched a prefix and user is authorized — stop checking

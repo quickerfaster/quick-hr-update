@@ -100,11 +100,29 @@ class ProvisionAccount implements ShouldQueue
                 ]);
             }
 
-            // 6. Assign admin role
-            $adminRole = DB::table('roles')->where('name', 'company_admin')->first();
-            if ($adminRole) {
-                DB::table('model_has_roles')->insert([
-                    'role_id' => $adminRole->id,
+            // 6. Assign the company_admin role.
+            //    CRITICAL: the role must exist AND be assigned in the TENANT
+            //    database — that's where the user authenticates and where roles
+            //    drive access control / redirects. The platform-staff migration
+            //    only seeds platform roles there, so create company_admin on
+            //    demand. Gate::before grants company_admin all permissions, so
+            //    no per-permission seeding is needed. Also assign in the main
+            //    DB to keep the replica consistent.
+            foreach ([null, 'client'] as $connection) {
+                $db = DB::connection($connection);
+
+                $role = $db->table('roles')->where('name', 'company_admin')->first();
+                $roleId = $role
+                    ? $role->id
+                    : $db->table('roles')->insertGetId([
+                        'name' => 'company_admin',
+                        'guard_name' => 'web',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                $db->table('model_has_roles')->insertOrIgnore([
+                    'role_id' => $roleId,
                     'model_type' => 'App\Models\User',
                     'model_id' => $userId,
                 ]);
