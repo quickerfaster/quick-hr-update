@@ -61,18 +61,27 @@ class DemoRequestForm extends Component
             'notes' => $this->notes,
         ]);
 
-        // Notify all super admins about the demo request
-        $notifyRoles = config('tenancy.demo_notification_roles', ['super_admin', 'platform_admin']);
-        $recipients = User::role($notifyRoles)->get();
+        // Notify all super admins about the demo request.
+        // Wrapped in try/catch so a notification/delivery failure can never
+        // orphan the signup_request created above or 500 the form.
+        try {
+            $notifyRoles = config('tenancy.demo_notification_roles', ['super_admin', 'platform_admin']);
+            $recipients = User::role($notifyRoles)->get();
 
-        foreach ($recipients as $admin) {
-            $admin->notify(new DemoRequestNotification(
-                $this->companyName,
-                $this->contactName,
-                $this->email,
-                $this->phone,
-                $this->employeeCount,
-            ));
+            foreach ($recipients as $admin) {
+                $admin->notify(new DemoRequestNotification(
+                    $this->companyName,
+                    $this->contactName,
+                    $this->email,
+                    $this->phone,
+                    $this->employeeCount,
+                ));
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Demo request notification failed', [
+                'company' => $this->companyName,
+                'error' => $e->getMessage(),
+            ]);
         }
 
         $this->submitted = true;
