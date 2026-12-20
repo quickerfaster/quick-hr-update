@@ -24,7 +24,7 @@
 | Branch | Purpose | Latest Commit |
 |--------|---------|---------------|
 | `main` | Production — NO multi-tenancy code | `71bb1f6` |
-| `feature/multitenancy` | **ACTIVE** — MT + signup + all work | `8374610` |
+| `feature/multitenancy` | **ACTIVE** — MT + signup + all work | `726fc7a` |
 
 **`main` must remain MT-free.** All development continues on `feature/multitenancy`.
 
@@ -218,59 +218,32 @@ Verified end-to-end on local:
 
 ## Next Tasks (In Priority Order)
 
-### Task 1: Database Pool UI (🔴 High — operational need)
+### Task 1: Database Pool UI ✅ DONE (commit `726fc7a`)
 
-**Goal:** `/system/database-pool` page with stats + "Add N Databases" button.
+**Implemented:**
+- `app/Http/Controllers/DatabasePoolController.php` — `index()` (stats + table) and `add()` (registers pre-created DB names)
+- `resources/views/admin/database-pool.blade.php` — stats cards, low-pool warning (< 5), pool table, "Add to Pool" form, phpMyAdmin SQL generator with copy button
+- Routes in `routes/web.php`: GET `/system/database-pool` + POST `/system/database-pool/add` (can:manage_database_pool)
+- `DatabasePool` model: `company()` relation, `assignedCount()`, `suggestNextNames()`
+- cPanel constraint honored: controller never executes CREATE DATABASE — it registers names the admin created in cPanel and generates the SQL to run in phpMyAdmin
 
-**Requirements:**
-- Shows: Total / Available / Assigned counts + table of all databases with assigned company
-- Low-pool warning when available < 5
-- "Add 5" / "Add 10" buttons
-- Permission: `manage_database_pool` (super_admin only)
+### Task 2: Demo→Signup Conversion ✅ DONE (commit `726fc7a` + library `7014f2b`)
 
-**IMPORTANT cPanel constraint:** cPanel does NOT give MySQL users CREATE DATABASE privilege. The "Add Databases" button CANNOT create physical databases directly. Instead:
-- The button generates SQL for the admin to run in phpMyAdmin
-- OR the button inserts pool rows for databases the admin has ALREADY created in cPanel
-- Recommended: "Add to Pool" form where admin enters database names they've created in cPanel, and the system inserts pool rows
+**Implemented:**
+- `SignupRequest::convertToSignup(?int $planId, ?string $plainPassword)` — creates a signup request pre-filled from the demo request, generates unique subdomain + random password, dispatches ProvisionAccount, marks the demo request `converted` (new `STATUS_CONVERTED` const)
+- Convert button with plan dropdown (defaults to Professional) in `resources/views/admin/signup-requests.blade.php` + Converted tab/badge
+- Route POST `/system/signup-requests/{id}/convert` (can:manage_signup_requests) in the library's `src/Core/System/Routes/web.php`
+- GET `/system/signup-requests` now supports `?source=` filter and passes active plans to the view
+- Fixed `DemoRequestNotification` links: `/admin/signup-requests` → `/system/signup-requests?source=demo`
 
-**Files to create:**
-- `app/Http/Controllers/DatabasePoolController.php`
-- `resources/views/admin/database-pool.blade.php`
-- Route: GET `/system/database-pool` + POST `/system/database-pool/add` (can:manage_database_pool)
+### Task 3: Shared Demo Environment ✅ DONE (commit `726fc7a`)
 
-### Task 2: Demo→Signup Conversion (🟠 Medium — sales workflow)
-
-**Goal:** "Convert to Account" button on demo requests.
-
-**Requirements:**
-- Admin clicks "Convert to Account" on a demo request
-- System creates a NEW signup_request with source=signup
-- Pre-fills: company_name, admin_name, admin_email from demo request
-- **Admin chooses the plan** (dropdown, defaults to Professional)
-- Auto-generates subdomain + password
-- Dispatches ProvisionAccount (same tested pipeline)
-- Marks demo request as 'converted' (new status)
-
-**Files to modify:**
-- `app/Models/SignupRequest.php` — add `convertToSignup()` method + 'converted' status
-- `resources/views/admin/signup-requests.blade.php` — add Convert button
-- Route: POST `/system/signup-requests/{id}/convert` (can:manage_signup_requests)
-
-### Task 3: Shared Demo Environment (🟡 Low — current flow works until then)
-
-**Goal:** `demo.widelyhr.com` with pre-seeded `client_demo` database.
-
-**Requirements:**
-- `client_demo` database pre-seeded with realistic data (employees, attendance, leave, payroll)
-- NOT in the database_pool table (permanent fixture)
-- Demo admin user: demo@widelyhr.com / demo123
-- **Reset weekly** (user's answer to open question)
-- ResolveTenant: demo.widelyhr.com → client_demo (config-driven)
-
-**Files to create:**
-- `app/Jobs/ResetDemoDatabase.php` (weekly scheduled job)
-- `database/seeders/DemoDataSeeder.php`
-- Config: `tenancy.demo_database` + `tenancy.demo_subdomain`
+**Implemented:**
+- `config/tenancy.php`: `demo_subdomain` (default `demo`) + `demo_database` (default `client_demo`)
+- `ResolveTenant`: demo subdomain routes directly to the demo database (config-driven, no company lookup)
+- `app/Jobs/ResetDemoDatabase.php` — ensures DB exists, drops all tables, re-runs migrations, re-seeds. Scheduled weekly Sunday 03:00 in `routes/console.php`
+- `database/seeders/DemoDataSeeder.php` — company, demo@widelyhr.com / demo123 (company_admin with all permissions), 6 departments, 15 employees, 315 attendance records, 3 leave types + 4 requests, 1 payroll run + 15 payslips
+- **Verified end-to-end locally:** reset job ran successfully; demo password hash verified
 
 ---
 
@@ -289,8 +262,8 @@ Verified end-to-end on local:
 ### Test Commands
 
 ```bash
-# MT tests
-php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php --no-configuration --bootstrap vendor/autoload.php
+# MT tests (includes DemoEnvironmentTest — 108 tests, 168 assertions)
+php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php tests/Unit/DemoEnvironmentTest.php --no-configuration --bootstrap vendor/autoload.php
 
 # Clear cache
 php artisan optimize:clear
@@ -330,6 +303,8 @@ config('ui-library.authorization.bypass_roles') // ['super_admin', 'company_admi
 config('tenancy.central_domains')            // central domain list
 config('tenancy.demo_notification_roles')    // ['super_admin', 'platform_admin']
 config('tenancy.refund_approval_threshold')  // 100000 (₦100K)
+config('tenancy.demo_subdomain')             // 'demo' — shared demo subdomain
+config('tenancy.demo_database')              // 'client_demo' — demo DB (NOT in pool)
 config('database.connections.mysql.database') // switched by ResolveTenant
 ```
 
@@ -360,12 +335,19 @@ php artisan queue:restart
 
 ## Session Summary
 
-**All code work through Phases 1-4 + Platform Staff Roles (A-I) is complete and pushed.** The provisioning pipeline is verified working end-to-end. All 91 tests pass.
+**All code work through Phases 1-4 + Platform Staff Roles (A-I) + Handoff v2 Tasks 1-3 is complete and pushed.**
 
-**Next:** Implement the 3 tasks above in priority order:
-1. Database Pool UI (with cPanel SQL-generation workaround)
-2. Demo→Signup conversion button
-3. Shared demo environment (weekly reset)
+- Consuming app: `feature/multitenancy` @ `726fc7a` (pushed)
+- UI Library: `main` @ `7014f2b` (pushed — convert route in System routes)
+
+**Handoff v2 Tasks 1-3 status:**
+1. ✅ Database Pool UI — `/system/database-pool` with stats, low-pool warning, Add-to-Pool form, phpMyAdmin SQL generator
+2. ✅ Demo→Signup conversion — Convert button with plan dropdown, `convertToSignup()`, 'converted' status
+3. ✅ Shared demo environment — `demo.widelyhr.com` → `client_demo`, weekly reset job, DemoDataSeeder (verified end-to-end locally)
+
+**Tests:** 108 tests, 168 assertions — all passing (91 existing + 17 new DemoEnvironmentTest).
+
+**Demo credentials:** demo@widelyhr.com / demo123 (company_admin in client_demo).
 
 **First command after reading:**
 ```bash
@@ -373,5 +355,5 @@ cd /Users/mac/Projects/LaravelProjects/hr-consuming-app
 git checkout feature/multitenancy
 git pull origin feature/multitenancy
 php artisan optimize:clear
-php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php --no-configuration --bootstrap vendor/autoload.php
+php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php tests/Unit/DemoEnvironmentTest.php --no-configuration --bootstrap vendor/autoload.php
 ```
