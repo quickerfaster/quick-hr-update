@@ -121,6 +121,21 @@ class DemoEnvironmentTest extends TestCase
         $this->assertStringNotContainsString('/admin/signup-requests', $content);
     }
 
+    #[Test]
+    public function app_notifications_do_not_use_laravels_database_channel()
+    {
+        // The library owns the `notifications` table (bigint id + custom
+        // columns) for its own NotificationService. Laravel's built-in
+        // `database` channel forces a UUID id and breaks that table
+        // (SQLSTATE 01000: Data truncated for column 'id'). App
+        // notifications must be mail-only.
+        foreach (['DemoRequestNotification.php', 'RefundApprovalRequest.php'] as $file) {
+            $content = file_get_contents($this->notificationPath($file));
+            $this->assertStringContainsString("return ['mail'];", $content, "{$file} must be mail-only");
+            $this->assertStringNotContainsString("'database'", $content, "{$file} must not use Laravel's database channel");
+        }
+    }
+
     // =================================================================
     // Task 3: Shared Demo Environment
     // =================================================================

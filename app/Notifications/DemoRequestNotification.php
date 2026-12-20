@@ -20,7 +20,11 @@ class DemoRequestNotification extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        // Mail only. The library owns the `notifications` table (bigint id +
+        // channel/subject/body) for its own NotificationService; Laravel's
+        // built-in `database` channel forces a UUID id and would fail there.
+        // In-app delivery is handled by the library's notification engine.
+        return ['mail'];
     }
 
     public function toMail(object $notifiable): MailMessage

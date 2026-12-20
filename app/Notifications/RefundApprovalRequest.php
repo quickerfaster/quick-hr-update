@@ -15,7 +15,10 @@ class RefundApprovalRequest extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        // Mail only — see DemoRequestNotification::via(). The library's
+        // `notifications` table is incompatible with Laravel's built-in
+        // `database` channel (UUID id vs bigint id).
+        return ['mail'];
     }
 
     public function toMail(object $notifiable): MailMessage
