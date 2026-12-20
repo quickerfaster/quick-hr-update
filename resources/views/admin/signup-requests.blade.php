@@ -79,6 +79,8 @@
                                         <span class="badge bg-info"><i class="fas fa-video me-1"></i>Demo</span>
                                     @elseif ($req->source === 'manual')
                                         <span class="badge bg-secondary">Manual</span>
+                                    @elseif ($req->converted_from_id)
+                                        <span class="badge bg-info"><i class="fas fa-arrow-right me-1"></i>Converted</span>
                                     @else
                                         <span class="badge bg-primary"><i class="fas fa-rocket me-1"></i>Trial</span>
                                     @endif

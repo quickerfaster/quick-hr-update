@@ -109,7 +109,10 @@ class SignupRequest extends Model
             'admin_name' => $this->admin_name,
             'admin_email' => $this->admin_email,
             'admin_password' => bcrypt($plainPassword),
-            'status' => 'pending',
+            // Provisioning is dispatched immediately below, so mark it
+            // 'processing' — otherwise it shows as an actionable pending
+            // trial (with an Approve button) while it's already being built.
+            'status' => self::STATUS_PROCESSING,
             'source' => self::SOURCE_SIGNUP,
             'converted_from_id' => $this->id,
             'notes' => "Converted from demo request #{$this->id}",

@@ -128,6 +128,23 @@ class DemoEnvironmentTest extends TestCase
     }
 
     #[Test]
+    public function converted_signup_starts_as_processing()
+    {
+        // The converted signup is provisioned immediately, so it must be
+        // created 'processing' (not 'pending') — otherwise it shows an
+        // actionable Approve button while already being built.
+        $content = file_get_contents($this->modelPath('SignupRequest.php'));
+        $this->assertStringContainsString("'status' => self::STATUS_PROCESSING", $content);
+    }
+
+    #[Test]
+    public function converted_signups_show_a_converted_source_badge()
+    {
+        $view = file_get_contents($this->viewPath('admin/signup-requests.blade.php'));
+        $this->assertStringContainsString('$req->converted_from_id', $view);
+    }
+
+    #[Test]
     public function signup_request_has_processing_status()
     {
         $content = file_get_contents($this->modelPath('SignupRequest.php'));
