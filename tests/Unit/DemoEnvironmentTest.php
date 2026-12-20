@@ -277,6 +277,21 @@ class DemoEnvironmentTest extends TestCase
     }
 
     #[Test]
+    public function demo_seeder_supports_multi_company_group()
+    {
+        // A parent + subsidiaries + a second, company-scoped demo login, so
+        // the company switcher and per-company isolation can be demonstrated.
+        $seeder = file_get_contents($this->seederPath('DemoDataSeeder.php'));
+        $this->assertStringContainsString('seedSubsidiaries', $seeder);
+        $this->assertStringContainsString('createScopedDemoManager', $seeder);
+        $this->assertStringContainsString('demo.manager@widelyhr.com', $seeder);
+        $this->assertStringContainsString('hr_manager', $seeder);
+
+        $config = file_get_contents($this->configPath('tenancy.php'));
+        $this->assertStringContainsString("'demo_multi_company'", $config);
+    }
+
+    #[Test]
     public function demo_reset_is_scheduled_weekly()
     {
         $content = file_get_contents($this->routesPath('console.php'));

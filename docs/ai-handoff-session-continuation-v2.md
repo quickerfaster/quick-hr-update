@@ -380,6 +380,12 @@ php artisan demo:reset          # queue it (needs a worker)
 ```
 Weekly via scheduler (Sundays 03:00). `client_demo` is a permanent fixture (NOT in `database_pool`).
 
+**Demo environment contents (multi-company group):**
+- Parent **Demo Company** + subsidiaries **Demo Foods (Lagos)**, **Demo Logistics (Abuja)**
+- `demo@widelyhr.com` / `demo123` — `company_admin` (sees all companies, "All Companies" mode)
+- `demo.manager@widelyhr.com` / `demo123` — `hr_manager`, **scoped to the parent** (demonstrates per-company isolation)
+- Toggle with `TENANCY_DEMO_MULTI_COMPANY=false` for a single-company demo
+
 > **Seeder note:** the module seeder suite is largely **stubbed** — `JobTitleSeeder` has most titles commented out, `WorkDaySeeder` is a no-op, and `OrganizationSeeder`/`EmployeeWithDependenciesSeeder` are env-gated (local/staging/development only) and create a 5,000-row USD company that conflicts with the demo company. The demo showcase therefore uses the custom `DemoDataSeeder` (NGN / Africa-Lagos, ~15 employees) rather than the module seeders. If you later want to reuse module reference data in the demo, de-stub the seeders and run them after creating the demo company.
 
 **First command after reading:**

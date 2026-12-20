@@ -382,6 +382,154 @@ class DemoDataSeeder extends Seeder
             $payslip['payroll_run_id'] = $runId;
             $db->table('payroll_payslips')->insert($payslip);
         }
+
+        // ── 9. Multi-company group (optional) ──────────────────────
+        // Seeds a parent + two subsidiaries plus a second, company-scoped
+        // demo login, so the company switcher and per-company isolation can
+        // be demonstrated. Toggle with TENANCY_DEMO_MULTI_COMPANY=false.
+        if (config('tenancy.demo_multi_company', true)) {
+            $this->seedSubsidiaries($db, $companyId, $now);
+            $this->createScopedDemoManager($db, $companyId, $now);
+        }
+    }
+
+    /**
+     * Seed two subsidiary companies (light data) under the demo parent.
+     */
+    protected function seedSubsidiaries($db, int $parentId, $now): void
+    {
+        $subsidiaries = [
+            [
+                'name' => 'Demo Foods (Lagos)', 'code' => 'DEMO-FOODS',
+                'address' => 'Plot 5, Oba Akran Avenue, Ikeja', 'city' => 'Lagos', 'state' => 'LA',
+                'departments' => [['Production', 'PRD'], ['Sales', 'SAL'], ['Quality Assurance', 'QAS']],
+                'employees' => [
+                    ['Bola', 'Ade', 'Production Supervisor'],
+                    ['Ifeoma', 'Nnamdi', 'Sales Executive'],
+                    ['Musa', 'Danjuma', 'QA Officer'],
+                ],
+            ],
+            [
+                'name' => 'Demo Logistics (Abuja)', 'code' => 'DEMO-LOGI',
+                'address' => '12 Aminu Kano Crescent, Wuse II', 'city' => 'Abuja', 'state' => 'FC',
+                'departments' => [['Operations', 'OPS'], ['Fleet', 'FLT'], ['Dispatch', 'DSP']],
+                'employees' => [
+                    ['Grace', 'Peter', 'Operations Lead'],
+                    ['Sani', 'Aliyu', 'Fleet Coordinator'],
+                    ['Ada', 'Nwankwo', 'Dispatch Officer'],
+                ],
+            ],
+        ];
+
+        foreach ($subsidiaries as $sub) {
+            $subCompanyId = $db->table('companies')->insertGetId([
+                'name' => $sub['name'],
+                'code' => $sub['code'],
+                'subdomain' => null,
+                'address' => $sub['address'],
+                'city' => $sub['city'],
+                'state_code' => $sub['state'],
+                'country_code' => 'NG',
+                'currency_code' => 'NGN',
+                'timezone' => 'Africa/Lagos',
+                'is_active' => true,
+                'status' => 'active',
+                'level' => 'division',
+                'parent_company_id' => $parentId,
+                'database_name' => config('tenancy.demo_database', 'client_demo'),
+                'is_placeholder' => false,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            foreach ($sub['departments'] as [$dName, $dCode]) {
+                $db->table('departments')->insert([
+                    'name' => $dName,
+                    'code' => $dCode,
+                    'company_id' => $subCompanyId,
+                    'is_active' => true,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            foreach ($sub['employees'] as $i => [$first, $last, $title]) {
+                $db->table('employees')->insert([
+                    'employee_number' => $sub['code'] . '-' . str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT),
+                    'first_name' => $first,
+                    'last_name' => $last,
+                    'email' => strtolower($first . '.' . $last) . '@demogroup.ng',
+                    'company_id' => $subCompanyId,
+                    'hire_date' => now()->subMonths(12 - ($i % 10))->startOfMonth()->addDays($i * 3)->toDateString(),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Create a second demo login scoped to a SINGLE company.
+     *
+     * Uses hr_manager (NOT a bypass role), so CompanyScope actually filters —
+     * this is what demonstrates per-company isolation (vs the company_admin
+     * demo user, which sees all companies). The employee record is what makes
+     * the CompanyProvider resolve this user to the parent company.
+     */
+    protected function createScopedDemoManager($db, int $companyId, $now): void
+    {
+        $userId = $db->table('users')->insertGetId([
+            'name' => 'Demo HR Manager',
+            'email' => 'demo.manager@widelyhr.com',
+            'password' => Hash::make('demo123'),
+            'email_verified_at' => $now,
+            'status' => 'active',
+            'company_id' => $companyId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $role = $db->table('roles')->where('name', 'hr_manager')->first();
+        $roleId = $role ? $role->id : $db->table('roles')->insertGetId([
+            'name' => 'hr_manager',
+            'guard_name' => 'web',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        // Grant every permission EXCEPT view_all_companies, so the manager
+        // can explore the product but remains scoped to their company.
+        $existing = $db->table('role_has_permissions')->where('role_id', $roleId)->pluck('permission_id')->all();
+        $permissions = $db->table('permissions')
+            ->where('name', '!=', 'view_all_companies')
+            ->pluck('id');
+
+        foreach ($permissions as $pid) {
+            if (!in_array($pid, $existing, true)) {
+                $db->table('role_has_permissions')->insert([
+                    'permission_id' => $pid,
+                    'role_id' => $roleId,
+                ]);
+            }
+        }
+
+        $db->table('model_has_roles')->insertOrIgnore([
+            'role_id' => $roleId,
+            'model_type' => 'App\Models\User',
+            'model_id' => $userId,
+        ]);
+
+        $db->table('employees')->insert([
+            'employee_number' => 'MGR-001',
+            'first_name' => 'Demo',
+            'last_name' => 'Manager',
+            'email' => 'demo.manager@widelyhr.com',
+            'company_id' => $companyId,
+            'user_id' => $userId,
+            'hire_date' => now()->subMonths(6)->startOfMonth()->toDateString(),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
     }
 
     /**

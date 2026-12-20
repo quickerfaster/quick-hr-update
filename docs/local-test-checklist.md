@@ -68,7 +68,10 @@
 | 3.6 | Verify demo DB is NOT in the pool | `mysql -u root -pHonestee -e "SELECT COUNT(*) FROM honestee.database_pool WHERE database_name='client_demo';"` → 0 | |
 | 3.7 | Re-run the reset job | Data resets to identical counts (no duplicates, no leftovers) | |
 | 3.8 | Verify schedule | `php artisan schedule:list` → `ResetDemoDatabase` weekly Sundays 03:00 | |
-| 3.9 | On-demand freshen before a demo | `php artisan demo:reset --sync` resets + reseeds anytime (no need to wait for Sunday) | |
+| 3.9 | On-demand freshen before a demo | `php artisan demo:reset --sync` resets + reseeds anytime (no need to wait for Sunday), or use the button on `/system/database-pool` | |
+| 3.10 | Multi-company group seeded | `client_demo.companies` has 3 rows: Demo Company (parent) + Demo Foods (Lagos) + Demo Logistics (Abuja) | |
+| 3.11 | Company switcher (admin) | Log in as `demo@widelyhr.com` → the switcher lists all 3 companies + "All Companies" mode | |
+| 3.12 | Per-company isolation (scoped user) | Log in as `demo.manager@widelyhr.com` → sees ONLY "Demo Company" data (no subsidiaries) | |
 
 ---
 

@@ -81,6 +81,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Demo: Multi-Company Group
+    |--------------------------------------------------------------------------
+    | When true, the demo database is seeded as a small group — a parent
+    | company plus two subsidiaries — plus a second, company-scoped demo
+    | login, so the company switcher and per-company isolation can be shown.
+    | Set TENANCY_DEMO_MULTI_COMPANY=false for a single-company demo.
+    */
+    'demo_multi_company' => env('TENANCY_DEMO_MULTI_COMPANY', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Domain
     |--------------------------------------------------------------------------
     |
