@@ -166,6 +166,33 @@
                 </div>
             </div>
         </div>
+
+        {{-- Shared demo environment --}}
+        <div class="row">
+            <div class="col-12 mb-4">
+                <div class="card">
+                    <div class="card-header bg-light">
+                        <strong><i class="fas fa-flask me-2"></i>Shared Demo Environment</strong>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-2">
+                            Resets the shared demo database
+                            (<code>{{ config('tenancy.demo_database', 'client_demo') }}</code>) — drops all data,
+                            re-runs migrations, and re-seeds the demo company, employees, attendance, leave and
+                            payroll. It also runs weekly on its own; use this to freshen it before a prospect call.
+                            <strong>The queue worker must be running.</strong>
+                        </p>
+                        <form method="POST" action="/system/demo/reset"
+                              onsubmit="this.querySelector('button').disabled=true;">
+                            @csrf
+                            <button type="submit" class="btn btn-warning">
+                                <i class="fas fa-rotate me-1"></i>Reset Demo Database
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>

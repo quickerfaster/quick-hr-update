@@ -295,6 +295,20 @@ class DemoEnvironmentTest extends TestCase
         $this->assertStringContainsString('ResetDemoDatabase', $content);
     }
 
+    #[Test]
+    public function demo_reset_has_a_web_trigger_for_cli_less_hosts()
+    {
+        // Shared cPanel often has no CLI — expose the reset via a web route.
+        $this->assertFileExists($this->controllerPath('DemoResetController.php'));
+
+        $routes = file_get_contents($this->librarySystemRoutesPath());
+        $this->assertStringContainsString("'/system/demo/reset'", $routes);
+        $this->assertStringContainsString('DemoResetController', $routes);
+
+        $view = file_get_contents($this->viewPath('admin/database-pool.blade.php'));
+        $this->assertStringContainsString('/system/demo/reset', $view);
+    }
+
     // =================================================================
     // Onboarding emails (trial vs demo-converted)
     // =================================================================
