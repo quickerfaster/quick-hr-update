@@ -32,7 +32,7 @@ class DemoRequestNotification extends Notification
             ->when($this->employeeCount, fn ($m) => $m->line("Team size: **{$this->employeeCount}** employees"))
             ->line("Email: {$this->email}")
             ->when($this->phone, fn ($m) => $m->line("Phone: {$this->phone}"))
-            ->action('View in Admin', url('/admin/signup-requests?source=demo'))
+            ->action('View in Admin', url('/system/signup-requests?source=demo'))
             ->line('Follow up within 24 hours to schedule the demo call.');
     }
 
@@ -41,7 +41,7 @@ class DemoRequestNotification extends Notification
         return [
             'title' => "Demo Request: {$this->companyName}",
             'body' => "{$this->contactName} ({$this->email}) from {$this->companyName} requested a demo.",
-            'action_url' => url('/admin/signup-requests?source=demo'),
+            'action_url' => url('/system/signup-requests?source=demo'),
             'company_name' => $this->companyName,
             'contact_name' => $this->contactName,
             'email' => $this->email,

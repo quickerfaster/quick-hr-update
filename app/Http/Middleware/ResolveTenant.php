@@ -47,6 +47,15 @@ class ResolveTenant
             return $next($request);
         }
 
+        // Shared demo environment — config-driven, no company lookup needed.
+        // demo.widelyhr.com always routes to the pre-seeded demo database.
+        // The demo database is a permanent fixture and is NOT in the
+        // database_pool table.
+        if ($subdomain === config('tenancy.demo_subdomain')) {
+            $this->switchDatabase(config('tenancy.demo_database'), $subdomain);
+            return $next($request);
+        }
+
         // Look up the company by subdomain to find the tenant database.
         // The subdomain maps to a database, NOT a specific company.
         // Multiple companies can (and typically do) share one database.

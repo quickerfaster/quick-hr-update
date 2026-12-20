@@ -18,20 +18,33 @@
             <div class="alert alert-success">{{ session('success') }}</div>
         @endif
 
+        @if (session('error'))
+            <div class="alert alert-danger">{{ session('error') }}</div>
+        @endif
+
+        @php
+            $sourceParam = request('source') ? '&source=' . request('source') : '';
+        @endphp
+
         <ul class="nav nav-tabs mb-3">
             <li class="nav-item">
-                <a class="nav-link {{ request('status', 'pending') === 'pending' ? 'active' : '' }}" href="?status=pending">
+                <a class="nav-link {{ request('status', 'pending') === 'pending' ? 'active' : '' }}" href="?status=pending{{ $sourceParam }}">
                     Pending <span class="badge bg-warning ms-1">{{ $pendingCount }}</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link {{ request('status') === 'approved' ? 'active' : '' }}" href="?status=approved">
+                <a class="nav-link {{ request('status') === 'approved' ? 'active' : '' }}" href="?status=approved{{ $sourceParam }}">
                     Approved
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link {{ request('status') === 'rejected' ? 'active' : '' }}" href="?status=rejected">
+                <a class="nav-link {{ request('status') === 'rejected' ? 'active' : '' }}" href="?status=rejected{{ $sourceParam }}">
                     Rejected
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request('status') === 'converted' ? 'active' : '' }}" href="?status=converted{{ $sourceParam }}">
+                    Converted
                 </a>
             </li>
         </ul>
@@ -84,6 +97,8 @@
                                         <span class="badge bg-warning">Pending</span>
                                     @elseif ($req->status === 'approved')
                                         <span class="badge bg-success">Approved</span>
+                                    @elseif ($req->status === 'converted')
+                                        <span class="badge bg-info"><i class="fas fa-arrow-right me-1"></i>Converted</span>
                                     @else
                                         <span class="badge bg-danger">Rejected</span>
                                     @endif
@@ -100,6 +115,24 @@
                                             @csrf
                                             <button class="btn btn-sm btn-danger" title="Reject">
                                                 <i class="fas fa-times"></i>
+                                            </button>
+                                        </form>
+                                    @endif
+
+                                    {{-- Demo requests: Convert to Account (sales workflow) --}}
+                                    @if ($req->status === 'pending' && $req->source === 'demo')
+                                        <form method="POST" action="/system/signup-requests/{{ $req->id }}/convert" class="d-inline">
+                                            @csrf
+                                            <select name="plan_id" class="form-select form-select-sm d-inline-block w-auto me-1" title="Plan">
+                                                @foreach ($plans as $plan)
+                                                    <option value="{{ $plan->id }}"
+                                                        {{ $plan->slug === 'professional' ? 'selected' : '' }}>
+                                                        {{ $plan->name }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            <button class="btn btn-sm btn-info" title="Convert to Account">
+                                                <i class="fas fa-rocket me-1"></i>Convert
                                             </button>
                                         </form>
                                     @endif

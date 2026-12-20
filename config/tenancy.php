@@ -39,4 +39,20 @@ return [
     */
     'central_domains' => array_filter(explode(',', env('TENANCY_CENTRAL_DOMAINS', ''))),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Shared Demo Environment
+    |--------------------------------------------------------------------------
+    |
+    | The shared demo subdomain and its pre-seeded database. Requests to
+    | demo.widelyhr.com are routed directly to this database by
+    | ResolveTenant — no company lookup needed.
+    |
+    | IMPORTANT: The demo database is a permanent fixture. It must NOT be
+    | added to the database_pool table, or a signup could consume it.
+    |
+    */
+    'demo_subdomain' => env('TENANCY_DEMO_SUBDOMAIN', 'demo'),
+    'demo_database' => env('TENANCY_DEMO_DATABASE', 'client_demo'),
+
 ];

@@ -120,6 +120,18 @@ Route::post('/system/refunds/{id}/approve', [\App\Http\Controllers\RefundControl
 Route::post('/system/refunds/{id}/reject', [\App\Http\Controllers\RefundController::class, 'reject'])
     ->middleware(['web', 'auth', 'can:approve_refunds']);
 
+// ── Database Pool (manage_database_pool — super_admin only) ──────
+// cPanel constraint: the MySQL user lacks CREATE DATABASE privilege,
+// so the "add" endpoint only registers databases the admin has already
+// created in cPanel/phpMyAdmin. The page also generates the SQL to run.
+Route::middleware(['web', 'auth', 'can:manage_database_pool'])->group(function () {
+    Route::get('/system/database-pool', [\App\Http\Controllers\DatabasePoolController::class, 'index'])
+        ->name('system.database-pool');
+
+    Route::post('/system/database-pool/add', [\App\Http\Controllers\DatabasePoolController::class, 'add'])
+        ->name('system.database-pool.add');
+});
+
 // Onboarding (post-signup setup wizard)
 Route::get('/onboarding', function () {
     return view('onboarding');

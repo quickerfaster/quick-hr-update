@@ -1,0 +1,239 @@
+<?php
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Tests the database pool UI, demo→signup conversion, and the shared
+ * demo environment (Tasks 1–3 of the session-continuation handoff).
+ *
+ * Does NOT boot Laravel — verifies structure via file existence and
+ * content checks, matching the TenantMiddlewareTest approach.
+ */
+class DemoEnvironmentTest extends TestCase
+{
+    // =================================================================
+    // Task 1: Database Pool UI
+    // =================================================================
+
+    #[Test]
+    public function database_pool_controller_exists()
+    {
+        $this->assertFileExists(
+            $this->controllerPath('DatabasePoolController.php')
+        );
+    }
+
+    #[Test]
+    public function database_pool_controller_has_index_and_add_methods()
+    {
+        $content = file_get_contents($this->controllerPath('DatabasePoolController.php'));
+        $this->assertStringContainsString('function index', $content);
+        $this->assertStringContainsString('function add', $content);
+    }
+
+    #[Test]
+    public function database_pool_controller_does_not_create_physical_databases()
+    {
+        // cPanel constraint: the MySQL user lacks CREATE DATABASE privilege.
+        // The controller must only register pre-created databases — it must
+        // never execute CREATE DATABASE SQL itself.
+        $content = file_get_contents($this->controllerPath('DatabasePoolController.php'));
+        $this->assertStringNotContainsString('CREATE DATABASE IF NOT EXISTS', $content);
+        $this->assertStringNotContainsString('DB::statement', $content);
+        $this->assertStringContainsString('does NOT create physical', $content);
+    }
+
+    #[Test]
+    public function database_pool_view_exists()
+    {
+        $this->assertFileExists(
+            $this->viewPath('admin/database-pool.blade.php')
+        );
+    }
+
+    #[Test]
+    public function database_pool_view_has_low_pool_warning_and_sql_helper()
+    {
+        $content = file_get_contents($this->viewPath('admin/database-pool.blade.php'));
+        $this->assertStringContainsString('Low database pool', $content);
+        $this->assertStringContainsString('CREATE DATABASE IF NOT EXISTS', $content);
+        $this->assertStringContainsString('Add to Pool', $content);
+    }
+
+    #[Test]
+    public function database_pool_routes_are_registered_with_permission()
+    {
+        $content = file_get_contents($this->routesPath('web.php'));
+        $this->assertStringContainsString("'/system/database-pool'", $content);
+        $this->assertStringContainsString("'/system/database-pool/add'", $content);
+        $this->assertStringContainsString('can:manage_database_pool', $content);
+    }
+
+    #[Test]
+    public function database_pool_model_has_pool_helpers()
+    {
+        $content = file_get_contents($this->modelPath('DatabasePool.php'));
+        $this->assertStringContainsString('function company', $content);
+        $this->assertStringContainsString('assignedCount', $content);
+        $this->assertStringContainsString('suggestNextNames', $content);
+    }
+
+    // =================================================================
+    // Task 2: Demo → Signup Conversion
+    // =================================================================
+
+    #[Test]
+    public function signup_request_has_converted_status_and_convert_method()
+    {
+        $content = file_get_contents($this->modelPath('SignupRequest.php'));
+        $this->assertStringContainsString("STATUS_CONVERTED = 'converted'", $content);
+        $this->assertStringContainsString('function convertToSignup', $content);
+        $this->assertStringContainsString('ProvisionAccount::dispatch', $content);
+    }
+
+    #[Test]
+    public function convert_route_is_registered_in_library_system_routes()
+    {
+        $content = file_get_contents($this->librarySystemRoutesPath());
+        $this->assertStringContainsString("'/system/signup-requests/{id}/convert'", $content);
+        $this->assertStringContainsString('convertToSignup', $content);
+    }
+
+    #[Test]
+    public function signup_requests_view_has_convert_button_and_converted_tab()
+    {
+        $content = file_get_contents($this->viewPath('admin/signup-requests.blade.php'));
+        $this->assertStringContainsString('/convert', $content);
+        $this->assertStringContainsString('Converted', $content);
+        $this->assertStringContainsString('plan_id', $content);
+    }
+
+    #[Test]
+    public function demo_notification_links_to_system_routes()
+    {
+        $content = file_get_contents($this->notificationPath('DemoRequestNotification.php'));
+        $this->assertStringContainsString('/system/signup-requests?source=demo', $content);
+        $this->assertStringNotContainsString('/admin/signup-requests', $content);
+    }
+
+    // =================================================================
+    // Task 3: Shared Demo Environment
+    // =================================================================
+
+    #[Test]
+    public function tenancy_config_has_demo_keys()
+    {
+        $content = file_get_contents($this->configPath('tenancy.php'));
+        $this->assertStringContainsString("'demo_subdomain'", $content);
+        $this->assertStringContainsString("'demo_database'", $content);
+    }
+
+    #[Test]
+    public function resolve_tenant_routes_demo_subdomain_via_config()
+    {
+        $content = file_get_contents($this->middlewarePath('ResolveTenant.php'));
+        $this->assertStringContainsString("config('tenancy.demo_subdomain')", $content);
+        $this->assertStringContainsString("config('tenancy.demo_database')", $content);
+    }
+
+    #[Test]
+    public function reset_demo_database_job_exists()
+    {
+        $this->assertFileExists($this->jobPath('ResetDemoDatabase.php'));
+    }
+
+    #[Test]
+    public function reset_demo_database_job_drops_migrates_and_seeds()
+    {
+        $content = file_get_contents($this->jobPath('ResetDemoDatabase.php'));
+        $this->assertStringContainsString('dropAllTables', $content);
+        $this->assertStringContainsString('ensureDatabaseExists', $content);
+        $this->assertStringContainsString('DemoDataSeeder', $content);
+    }
+
+    #[Test]
+    public function demo_data_seeder_exists_with_demo_credentials()
+    {
+        $content = file_get_contents($this->seederPath('DemoDataSeeder.php'));
+        $this->assertStringContainsString('demo@widelyhr.com', $content);
+        $this->assertStringContainsString("Hash::make('demo123')", $content);
+        $this->assertStringContainsString('company_admin', $content);
+    }
+
+    #[Test]
+    public function demo_reset_is_scheduled_weekly()
+    {
+        $content = file_get_contents($this->routesPath('console.php'));
+        $this->assertStringContainsString('ResetDemoDatabase', $content);
+        $this->assertStringContainsString('->weekly()', $content);
+        $this->assertStringContainsString('->sundays()', $content);
+    }
+
+    // =================================================================
+    // Helpers
+    // =================================================================
+
+    private function basePath(): string
+    {
+        return dirname(__DIR__, 2);
+    }
+
+    private function controllerPath(string $filename): string
+    {
+        return $this->basePath() . '/app/Http/Controllers/' . $filename;
+    }
+
+    private function modelPath(string $filename): string
+    {
+        return $this->basePath() . '/app/Models/' . $filename;
+    }
+
+    private function jobPath(string $filename): string
+    {
+        return $this->basePath() . '/app/Jobs/' . $filename;
+    }
+
+    private function middlewarePath(string $filename): string
+    {
+        return $this->basePath() . '/app/Http/Middleware/' . $filename;
+    }
+
+    private function notificationPath(string $filename): string
+    {
+        return $this->basePath() . '/app/Notifications/' . $filename;
+    }
+
+    private function viewPath(string $filename): string
+    {
+        return $this->basePath() . '/resources/views/' . $filename;
+    }
+
+    private function routesPath(string $filename): string
+    {
+        return $this->basePath() . '/routes/' . $filename;
+    }
+
+    private function configPath(string $filename): string
+    {
+        return $this->basePath() . '/config/' . $filename;
+    }
+
+    private function seederPath(string $filename): string
+    {
+        return $this->basePath() . '/database/seeders/' . $filename;
+    }
+
+    /**
+     * The UI Library lives outside the consuming app (path repository
+     * with symlink). Resolve it relative to the consuming app base:
+     * /Users/mac/Projects/LaravelProjects/hr-consuming-app
+     *   → /Users/mac/Projects/Libraries/ui-library
+     */
+    private function librarySystemRoutesPath(): string
+    {
+        return dirname(__DIR__, 4) . '/Libraries/ui-library/src/Core/System/Routes/web.php';
+    }
+}
