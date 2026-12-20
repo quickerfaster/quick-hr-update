@@ -1,7 +1,7 @@
 # Local Test Checklist — Before Moving to cPanel Staging
 
 > **Date:** 2026-12-20
-> **Branch:** `feature/multitenancy` @ `63a5c6c`
+> **Branch:** `feature/multitenancy` @ `926a64f`
 > **Environment:** Local (macOS, MySQL, CLI access)
 > **Time estimate:** 45-60 minutes
 > **Covers:** Handoff v2 Tasks 1-3 (Database Pool UI, Demo→Signup Conversion, Shared Demo Environment) + regression of the existing pipeline
@@ -15,7 +15,7 @@
 | 0.1 | Confirm branch | `git branch --show-current` → `feature/multitenancy` | |
 | 0.2 | Pull latest | `git pull origin feature/multitenancy` | |
 | 0.3 | Clear caches | `php artisan optimize:clear` | |
-| 0.4 | Start queue worker | `php artisan queue:work` (restart after any code change: `php artisan queue:restart`) | |
+| 0.4 | Start queue worker | `php artisan queue:work` (restart after any code change: `php artisan queue:restart`) | |php 
 | 0.5 | Run unit tests | `php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php tests/Unit/DemoEnvironmentTest.php --no-configuration --bootstrap vendor/autoload.php` → expect **OK (108 tests, 168 assertions)** | |
 | 0.6 | Verify tenant DBs exist | `mysql -u root -pHonestee -e "SHOW DATABASES;"` → `client_001` … `client_010` | |
 | 0.7 | Verify pool is seeded | `mysql -u root -pHonestee -e "SELECT COUNT(*) FROM honestee.database_pool WHERE status='available';"` → ≥ 1 | |
@@ -98,10 +98,28 @@
 
 ---
 
+## Step 6 — Session-2 Behaviours (new/updated)
+
+| # | Action | Expected Result | ✅ |
+|---|--------|-----------------|-----|
+| 6.1 | Log in on a tenant subdomain (fresh incognito) | No 419; lands on admin dashboard (session read/written from the tenant DB) | |
+| 6.2 | Check a newly provisioned tenant admin's role | `company_admin` assigned **in the tenant DB** (not role-less) | |
+| 6.3 | A role-less user hits `/hr/my-portal` | No infinite redirect loop | |
+| 6.4 | Rapidly double-click Approve on a pending request | First click → Processing spinner; second rejected ("already being processed"); only one job runs | |
+| 6.5 | Click Approve on a **demo** request | Rejected — "must be converted to an account, not approved" (no null-plan crash) | |
+| 6.6 | Convert a demo request | Demo → Converted; new row shows Converted/**Processing** (spinner) — no Approve button while provisioning | |
+| 6.7 | Open the welcome email for a converted client | Secure **"Set your password"** link (no plaintext password); trial email says "log in with your password" | |
+| 6.8 | Open the reset link and submit | Email pre-filled from the link; password resets; login works on the tenant subdomain | |
+| 6.9 | Set `TENANCY_LEAD_NOTIFICATION_EMAILS`, submit a trial/demo | Mail delivered to the extra addresses **and** the configured role users | |
+| 6.10 | Approve a demo request (guard) | Rejected cleanly — no `plan_id cannot be null` crash | |
+
+---
+
 ## Sign-Off Criteria
 
 Move to cPanel staging only when:
-- [ ] All 108 unit tests pass
-- [ ] Steps 1-4 above all pass locally
+- [ ] All 123 unit tests pass
+- [ ] Steps 1-6 above all pass locally
 - [ ] `main` branch untouched (still `71bb1f6`)
 - [ ] All work committed and pushed to `feature/multitenancy`
+- [ ] `php artisan queue:restart` run after the final pull (workers hold old code)

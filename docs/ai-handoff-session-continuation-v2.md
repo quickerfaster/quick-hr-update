@@ -24,7 +24,7 @@
 | Branch | Purpose | Latest Commit |
 |--------|---------|---------------|
 | `main` | Production — NO multi-tenancy code | `71bb1f6` |
-| `feature/multitenancy` | **ACTIVE** — MT + signup + all work | `726fc7a` |
+| `feature/multitenancy` | **ACTIVE** — MT + signup + all work | `926a64f` |
 
 **`main` must remain MT-free.** All development continues on `feature/multitenancy`.
 
@@ -335,19 +335,42 @@ php artisan queue:restart
 
 ## Session Summary
 
-**All code work through Phases 1-4 + Platform Staff Roles (A-I) + Handoff v2 Tasks 1-3 is complete and pushed.**
+**All code work through Phases 1-4 + Platform Staff Roles (A-I) + Handoff v2 Tasks 1-3, plus a full round of end-to-end testing fixes, is complete and pushed.**
 
-- Consuming app: `feature/multitenancy` @ `726fc7a` (pushed)
-- UI Library: `main` @ `7014f2b` (pushed — convert route in System routes)
+- Consuming app: `feature/multitenancy` @ `926a64f` (pushed)
+- UI Library: `main` @ `25da86c` (pushed)
 
 **Handoff v2 Tasks 1-3 status:**
 1. ✅ Database Pool UI — `/system/database-pool` with stats, low-pool warning, Add-to-Pool form, phpMyAdmin SQL generator
 2. ✅ Demo→Signup conversion — Convert button with plan dropdown, `convertToSignup()`, 'converted' status
 3. ✅ Shared demo environment — `demo.widelyhr.com` → `client_demo`, weekly reset job, DemoDataSeeder (verified end-to-end locally)
 
-**Tests:** 108 tests, 168 assertions — all passing (91 existing + 17 new DemoEnvironmentTest).
+**End-to-end testing fixes (session 2) — all pushed:**
+
+| # | Fix | Files |
+|---|-----|-------|
+| 1 | `ResolveTenant` prepended to web group (before `StartSession`) — sessions were split across DBs → HTTP 419 on tenant login | `bootstrap/app.php` |
+| 2 | `company_admin` created + assigned in the **tenant** DB (was assigned on the main connection only → role-less tenant admins) | `ProvisionAccount.php` |
+| 3 | `EnsureModuleDashboardAccess` self-redirect loop guard (role-less users) | `EnsureModuleDashboardAccess.php` |
+| 4 | Database-pool routes moved into the library System routes (catch-all was swallowing them → 404) | library `src/Core/System/Routes/web.php` |
+| 5 | App notifications are mail-only (Laravel `database` channel was incompatible with the library's `notifications` table) | `LeadNotification`, `RefundApprovalRequest` |
+| 6 | Source-aware welcome emails: trial → "log in with your password"; demo-converted → secure "set your password" link | `WelcomeNotification`, `ProvisionAccount`, `converted_from_id` migration |
+| 7 | Reset-password form pre-fills email from the link (was blank → HTML5 validation blocked submit) | `vendor/qf/auth/reset-password.blade.php` |
+| 8 | Double-submit protection: atomic `pending→processing` claim + `ShouldBeUnique` + idempotency guard + button disable | library routes, `ProvisionAccount`, view |
+| 9 | Converted signup starts `processing` (not `pending`) + "Converted" source badge | `SignupRequest`, view |
+| 10 | Configurable lead-notification recipients (roles + raw emails); trial signups now notify too | `LeadNotifier`, `LeadNotification`, `config/tenancy.php` |
+
+**Tests:** 123 tests, 207 assertions — all passing.
 
 **Demo credentials:** demo@widelyhr.com / demo123 (company_admin in client_demo).
+
+> ⚠️ **Always run `php artisan queue:restart` after pulling code changes.** A running worker holds old code — this caused two test failures (missing `company_admin`, and an orphaned tenant user from a retried job).
+
+**Lead notification config:**
+```env
+TENANCY_LEAD_NOTIFICATION_ROLES="super_admin,platform_admin,sales"
+TENANCY_LEAD_NOTIFICATION_EMAILS="sales@widelyhr.com,marketing@widelyhr.com"
+```
 
 **First command after reading:**
 ```bash
