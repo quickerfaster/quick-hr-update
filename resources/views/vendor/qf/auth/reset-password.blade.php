@@ -12,7 +12,7 @@
 
                     <div class="mb-3">
                         <label for="email" class="form-label">{{ __('Email Address') }}</label>
-                        <input id="email" type="email" class="form-control @error('email') is-invalid @enderror" name="email" value="{{ old('email', $email ?? '') }}" required autofocus>
+                        <input id="email" type="email" class="form-control @error('email') is-invalid @enderror" name="email" value="{{ old('email', request('email', $email ?? '')) }}" required autofocus>
                         @error('email')
                             <div class="invalid-feedback" role="alert">{{ $message }}</div>
                         @enderror
