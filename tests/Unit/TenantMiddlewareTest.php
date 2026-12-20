@@ -234,11 +234,11 @@ class TenantMiddlewareTest extends TestCase
     public function provision_account_job_replicates_user_to_tenant_db()
     {
         $content = file_get_contents($this->jobPath('ProvisionAccount.php'));
-        // Must insert user into the tenant (client) database for auth to work
-        $this->assertStringContainsString(
-            "DB::connection('client')->table('users')->insert",
-            $content
-        );
+        // Must write the user into the tenant (client) database for auth to
+        // work. The write is idempotent (upsert by email) so retries don't
+        // fail on the unique index.
+        $this->assertStringContainsString("DB::connection('client')", $content);
+        $this->assertStringContainsString("table('users')->insert", $content);
         $this->assertStringContainsString(
             'User replicated to tenant database',
             $content

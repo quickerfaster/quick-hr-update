@@ -105,6 +105,29 @@ class DemoEnvironmentTest extends TestCase
     }
 
     #[Test]
+    public function demo_requests_cannot_be_approved_directly()
+    {
+        // Approving a demo request would crash (no plan_id → NOT NULL
+        // subscriptions.plan_id). The approve route must reject demos and
+        // the view must not show an Approve button for them.
+        $routes = file_get_contents($this->librarySystemRoutesPath());
+        $this->assertStringContainsString('must be converted to an account', $routes);
+
+        $view = file_get_contents($this->viewPath('admin/signup-requests.blade.php'));
+        // Demo branch shows Convert; non-demo branch shows Approve.
+        $this->assertStringContainsString("status === 'pending' && \$req->source === 'demo'", $view);
+        $this->assertStringContainsString('/convert', $view);
+    }
+
+    #[Test]
+    public function provisioning_guards_against_null_plan_id()
+    {
+        $content = file_get_contents($this->jobPath('ProvisionAccount.php'));
+        // Subscription creation must be conditional on a plan being present.
+        $this->assertStringContainsString('if ($signup->plan_id)', $content);
+    }
+
+    #[Test]
     public function signup_requests_view_has_convert_button_and_converted_tab()
     {
         $content = file_get_contents($this->viewPath('admin/signup-requests.blade.php'));

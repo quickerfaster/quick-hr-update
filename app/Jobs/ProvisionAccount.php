@@ -83,19 +83,39 @@ class ProvisionAccount implements ShouldQueue
             //     works after ResolveTenant switches the default connection.
             //     Without this, SessionGuard::retrieveById() queries the tenant
             //     DB and finds no user → auth fails on every request.
+            $tenantUserId = $userId;
+
             if ($databaseName) {
-                DB::connection('client')->table('users')->insert([
-                    'id' => $userId,
-                    'name' => $signup->admin_name,
-                    'email' => $signup->admin_email,
-                    'password' => $signup->admin_password,
-                    'company_id' => $companyId,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                $tenant = DB::connection('client');
+
+                // Idempotent: tenant writes are NOT part of the main-DB
+                // transaction, so a previous partial run can leave this user
+                // behind. Upsert by email so a retry never fails on the
+                // unique index.
+                $existing = $tenant->table('users')->where('email', $signup->admin_email)->first();
+
+                if ($existing) {
+                    $tenant->table('users')->where('id', $existing->id)->update([
+                        'name' => $signup->admin_name,
+                        'password' => $signup->admin_password,
+                        'company_id' => $companyId,
+                        'updated_at' => now(),
+                    ]);
+                    $tenantUserId = $existing->id;
+                } else {
+                    $tenant->table('users')->insert([
+                        'id' => $userId,
+                        'name' => $signup->admin_name,
+                        'email' => $signup->admin_email,
+                        'password' => $signup->admin_password,
+                        'company_id' => $companyId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
 
                 Log::info('User replicated to tenant database', [
-                    'user_id' => $userId,
+                    'user_id' => $tenantUserId,
                     'database' => $databaseName,
                 ]);
             }
@@ -108,7 +128,7 @@ class ProvisionAccount implements ShouldQueue
             //    demand. Gate::before grants company_admin all permissions, so
             //    no per-permission seeding is needed. Also assign in the main
             //    DB to keep the replica consistent.
-            foreach ([null, 'client'] as $connection) {
+            foreach ([[null, $userId], ['client', $tenantUserId]] as [$connection, $modelId]) {
                 $db = DB::connection($connection);
 
                 $role = $db->table('roles')->where('name', 'company_admin')->first();
@@ -124,19 +144,23 @@ class ProvisionAccount implements ShouldQueue
                 $db->table('model_has_roles')->insertOrIgnore([
                     'role_id' => $roleId,
                     'model_type' => 'App\Models\User',
-                    'model_id' => $userId,
+                    'model_id' => $modelId,
                 ]);
             }
 
-            // 7. Create subscription
-            Subscription::create([
-                'company_id' => $companyId,
-                'plan_id' => $signup->plan_id,
-                'status' => 'active',
-                'billing_cycle' => 'monthly',
-                'trial_ends_at' => now()->addDays(14),
-                'starts_at' => now(),
-            ]);
+            // 7. Create subscription — only when a plan is set. Demo/manual
+            //    requests carry no plan and must be converted (not approved);
+            //    this guard also prevents a NOT NULL plan_id crash.
+            if ($signup->plan_id) {
+                Subscription::create([
+                    'company_id' => $companyId,
+                    'plan_id' => $signup->plan_id,
+                    'status' => 'active',
+                    'billing_cycle' => 'monthly',
+                    'trial_ends_at' => now()->addDays(14),
+                    'starts_at' => now(),
+                ]);
+            }
 
             // 8. Mark database as assigned
             $pool->update([

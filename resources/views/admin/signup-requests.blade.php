@@ -104,23 +104,8 @@
                                     @endif
                                 </td>
                                 <td>
-                                    @if ($req->status === 'pending')
-                                        <form method="POST" action="/system/signup-requests/{{ $req->id }}/approve" class="d-inline">
-                                            @csrf
-                                            <button class="btn btn-sm btn-success" title="Approve">
-                                                <i class="fas fa-check"></i>
-                                            </button>
-                                        </form>
-                                        <form method="POST" action="/system/signup-requests/{{ $req->id }}/reject" class="d-inline">
-                                            @csrf
-                                            <button class="btn btn-sm btn-danger" title="Reject">
-                                                <i class="fas fa-times"></i>
-                                            </button>
-                                        </form>
-                                    @endif
-
-                                    {{-- Demo requests: Convert to Account (sales workflow) --}}
                                     @if ($req->status === 'pending' && $req->source === 'demo')
+                                        {{-- Demo requests have no plan/subdomain — Convert, not Approve --}}
                                         <form method="POST" action="/system/signup-requests/{{ $req->id }}/convert" class="d-inline">
                                             @csrf
                                             <select name="plan_id" class="form-select form-select-sm d-inline-block w-auto me-1" title="Plan">
@@ -133,6 +118,25 @@
                                             </select>
                                             <button class="btn btn-sm btn-info" title="Convert to Account">
                                                 <i class="fas fa-rocket me-1"></i>Convert
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="/system/signup-requests/{{ $req->id }}/reject" class="d-inline">
+                                            @csrf
+                                            <button class="btn btn-sm btn-danger" title="Reject">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </form>
+                                    @elseif ($req->status === 'pending')
+                                        <form method="POST" action="/system/signup-requests/{{ $req->id }}/approve" class="d-inline">
+                                            @csrf
+                                            <button class="btn btn-sm btn-success" title="Approve">
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="/system/signup-requests/{{ $req->id }}/reject" class="d-inline">
+                                            @csrf
+                                            <button class="btn btn-sm btn-danger" title="Reject">
+                                                <i class="fas fa-times"></i>
                                             </button>
                                         </form>
                                     @endif
