@@ -190,6 +190,47 @@ class DemoEnvironmentTest extends TestCase
     }
 
     // =================================================================
+    // Onboarding emails (trial vs demo-converted)
+    // =================================================================
+
+    #[Test]
+    public function signup_request_tracks_demo_conversion()
+    {
+        $content = file_get_contents($this->modelPath('SignupRequest.php'));
+        $this->assertStringContainsString("'converted_from_id'", $content);
+        $this->assertStringContainsString('function wasConvertedFromDemo', $content);
+        $this->assertStringContainsString('function convertedFrom', $content);
+    }
+
+    #[Test]
+    public function migration_adds_converted_from_id()
+    {
+        $this->assertFileExists(
+            $this->migrationPath('2026_12_20_000001_add_converted_from_id_to_signup_requests_table.php')
+        );
+    }
+
+    #[Test]
+    public function welcome_notification_is_source_aware()
+    {
+        $content = file_get_contents($this->notificationPath('WelcomeNotification.php'));
+        $this->assertStringContainsString('adminProvisioned', $content);
+        $this->assertStringContainsString('setPasswordUrl', $content);
+        // Two distinct flavours
+        $this->assertStringContainsString('set your password', strtolower($content));
+        $this->assertStringContainsString('password you chose', $content);
+    }
+
+    #[Test]
+    public function provision_account_creates_tenant_password_link_for_converted()
+    {
+        $content = file_get_contents($this->jobPath('ProvisionAccount.php'));
+        $this->assertStringContainsString('createTenantPasswordResetLink', $content);
+        $this->assertStringContainsString('wasConvertedFromDemo', $content);
+        $this->assertStringContainsString('password_reset_tokens', $content);
+    }
+
+    // =================================================================
     // Helpers
     // =================================================================
 
@@ -241,6 +282,11 @@ class DemoEnvironmentTest extends TestCase
     private function seederPath(string $filename): string
     {
         return $this->basePath() . '/database/seeders/' . $filename;
+    }
+
+    private function migrationPath(string $filename): string
+    {
+        return $this->basePath() . '/database/migrations/' . $filename;
     }
 
     /**

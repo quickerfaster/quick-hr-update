@@ -55,4 +55,16 @@ return [
     'demo_subdomain' => env('TENANCY_DEMO_SUBDOMAIN', 'demo'),
     'demo_database' => env('TENANCY_DEMO_DATABASE', 'client_demo'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Application Domain
+    |--------------------------------------------------------------------------
+    |
+    | Base domain used to build tenant URLs (portal links, password-set
+    | links) in emails sent from queue jobs, where no request host exists.
+    | e.g. a tenant with subdomain "acme" → acme.{app_domain}
+    |
+    */
+    'app_domain' => env('TENANCY_APP_DOMAIN', 'widelyhr.com'),
+
 ];

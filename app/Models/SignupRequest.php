@@ -10,7 +10,7 @@ class SignupRequest extends Model
         'plan_id', 'company_name', 'subdomain',
         'company_email', 'company_phone', 'employee_count',
         'admin_name', 'admin_email', 'admin_password',
-        'status', 'source', 'notes',
+        'status', 'source', 'converted_from_id', 'notes',
     ];
 
     protected $casts = [
@@ -32,6 +32,24 @@ class SignupRequest extends Model
     public function plan()
     {
         return $this->belongsTo(Plan::class);
+    }
+
+    /**
+     * The demo request this signup was converted from (null for direct signups).
+     */
+    public function convertedFrom()
+    {
+        return $this->belongsTo(self::class, 'converted_from_id');
+    }
+
+    /**
+     * Whether this signup was provisioned by staff from a demo request
+     * (as opposed to a self-service trial signup where the user chose
+     * their own password).
+     */
+    public function wasConvertedFromDemo(): bool
+    {
+        return $this->converted_from_id !== null;
     }
 
     public function isPending(): bool
@@ -82,6 +100,7 @@ class SignupRequest extends Model
             'admin_password' => bcrypt($plainPassword),
             'status' => 'pending',
             'source' => self::SOURCE_SIGNUP,
+            'converted_from_id' => $this->id,
             'notes' => "Converted from demo request #{$this->id}",
         ]);
 

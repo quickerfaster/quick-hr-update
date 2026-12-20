@@ -148,16 +148,25 @@ class ProvisionAccount implements ShouldQueue
             // 9. Update signup request
             $signup->update(['status' => 'approved']);
 
-            // 10. Send welcome email (outside the transaction? No —
-            //     if this fails we log it but don't roll back
-            //     provisioning, since the account is already set up.)
+            // 10. Send welcome email (if this fails we log it but don't
+            //     roll back provisioning — the account is already set up).
+            //     For demo-converted (admin-provisioned) accounts the password
+            //     was auto-generated, so generate a tenant password-reset link
+            //     instead of emailing a plaintext password.
             try {
                 $user = \App\Models\User::find($userId);
                 if ($user) {
+                    $adminProvisioned = $signup->wasConvertedFromDemo();
+                    $setPasswordUrl = $adminProvisioned
+                        ? $this->createTenantPasswordResetLink($signup)
+                        : null;
+
                     $user->notify(new WelcomeNotification(
                         $signup->company_name,
                         $signup->subdomain,
-                        $signup->admin_name
+                        $signup->admin_name,
+                        $adminProvisioned,
+                        $setPasswordUrl,
                     ));
                 }
             } catch (\Exception $e) {
@@ -186,6 +195,41 @@ class ProvisionAccount implements ShouldQueue
      * are discovered automatically so new modules are included without
      * code changes.
      */
+    /**
+     * Create a password-reset token in the TENANT database and return the
+     * reset URL on the tenant subdomain.
+     *
+     * Used for admin-provisioned (demo → signup) accounts so the user sets
+     * their own password rather than receiving a plaintext one by email.
+     * The token is stored hashed, matching Laravel's DatabaseTokenRepository.
+     */
+    protected function createTenantPasswordResetLink(SignupRequest $signup): ?string
+    {
+        try {
+            $token = \Illuminate\Support\Str::random(64);
+
+            DB::connection('client')->table('password_reset_tokens')->updateOrInsert(
+                ['email' => $signup->admin_email],
+                [
+                    'token' => \Illuminate\Support\Facades\Hash::make($token),
+                    'created_at' => now(),
+                ],
+            );
+
+            $domain = config('tenancy.app_domain', 'widelyhr.com');
+
+            return "https://{$signup->subdomain}.{$domain}/reset-password/{$token}?email="
+                . urlencode($signup->admin_email);
+        } catch (\Throwable $e) {
+            Log::warning('Failed to create tenant password reset link', [
+                'signup_id' => $signup->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
     protected function runMigrations(string $databaseName): void
     {
         // Switch to client database connection
