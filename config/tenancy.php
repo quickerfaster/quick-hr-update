@@ -4,10 +4,34 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Demo Notification Roles
+    | Lead Notification Recipients
     |--------------------------------------------------------------------------
-    | Roles that receive notifications when a prospect submits a demo
-    | request via /demo. Defaults to super_admin + platform_admin.
+    | Who is notified when a prospect starts a free trial (/signup) or
+    | submits a demo request (/demo).
+    |
+    |   roles  — users holding any of these roles receive the notification
+    |   emails — extra raw addresses (Sales/Marketing distribution lists),
+    |            notified on demand without needing a user account
+    |
+    | Configure via environment:
+    |   TENANCY_LEAD_NOTIFICATION_ROLES="super_admin,platform_admin,sales"
+    |   TENANCY_LEAD_NOTIFICATION_EMAILS="sales@widelyhr.com,marketing@widelyhr.com"
+    */
+    'lead_notification_roles' => array_filter(explode(',', env(
+        'TENANCY_LEAD_NOTIFICATION_ROLES',
+        'super_admin,platform_admin'
+    ))),
+
+    'lead_notification_emails' => array_filter(explode(',', env(
+        'TENANCY_LEAD_NOTIFICATION_EMAILS',
+        ''
+    ))),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Demo Notification Roles (legacy alias)
+    |--------------------------------------------------------------------------
+    | Kept for backward compatibility. Prefer lead_notification_roles.
     */
     'demo_notification_roles' => ['super_admin', 'platform_admin'],
 

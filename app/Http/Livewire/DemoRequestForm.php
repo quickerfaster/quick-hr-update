@@ -3,8 +3,6 @@
 namespace App\Http\Livewire;
 
 use App\Models\SignupRequest;
-use App\Notifications\DemoRequestNotification;
-use App\Models\User;
 use Livewire\Component;
 
 /**
@@ -47,7 +45,7 @@ class DemoRequestForm extends Component
 
         // Store as a signup_request with source=demo.
         // No plan, no subdomain, no password — this is a contact request.
-        SignupRequest::create([
+        $signup = SignupRequest::create([
             'company_name' => $this->companyName,
             'subdomain' => 'demo-' . \Illuminate\Support\Str::random(8),
             'company_email' => $this->email,
@@ -61,28 +59,9 @@ class DemoRequestForm extends Component
             'notes' => $this->notes,
         ]);
 
-        // Notify all super admins about the demo request.
-        // Wrapped in try/catch so a notification/delivery failure can never
-        // orphan the signup_request created above or 500 the form.
-        try {
-            $notifyRoles = config('tenancy.demo_notification_roles', ['super_admin', 'platform_admin']);
-            $recipients = User::role($notifyRoles)->get();
-
-            foreach ($recipients as $admin) {
-                $admin->notify(new DemoRequestNotification(
-                    $this->companyName,
-                    $this->contactName,
-                    $this->email,
-                    $this->phone,
-                    $this->employeeCount,
-                ));
-            }
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Demo request notification failed', [
-                'company' => $this->companyName,
-                'error' => $e->getMessage(),
-            ]);
-        }
+        // Notify internal recipients (configured roles + email addresses).
+        // The notifier logs its own failures, so lead capture is never blocked.
+        app(\App\Services\LeadNotifier::class)->notify($signup);
 
         $this->submitted = true;
     }

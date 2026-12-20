@@ -120,7 +120,7 @@ class SignupWizard extends Component
         $plan = Plan::findOrFail($this->planId);
 
         // Store signup request for admin review
-        \App\Models\SignupRequest::create([
+        $signup = \App\Models\SignupRequest::create([
             'plan_id' => $this->planId,
             'company_name' => $this->companyName,
             'subdomain' => $this->subdomain,
@@ -132,6 +132,9 @@ class SignupWizard extends Component
             'status' => 'pending',
             'source' => \App\Models\SignupRequest::SOURCE_SIGNUP,
         ]);
+
+        // Notify internal recipients (configured roles + email addresses).
+        app(\App\Services\LeadNotifier::class)->notify($signup);
 
         session()->flash('success', 'Your signup request has been submitted! We will set up your account and contact you within 24 hours.');
 

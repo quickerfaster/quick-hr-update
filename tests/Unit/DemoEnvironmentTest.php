@@ -165,10 +165,10 @@ class DemoEnvironmentTest extends TestCase
     }
 
     #[Test]
-    public function demo_notification_links_to_system_routes()
+    public function lead_notification_links_to_system_routes()
     {
-        $content = file_get_contents($this->notificationPath('DemoRequestNotification.php'));
-        $this->assertStringContainsString('/system/signup-requests?source=demo', $content);
+        $content = file_get_contents($this->notificationPath('LeadNotification.php'));
+        $this->assertStringContainsString('/system/signup-requests?source=', $content);
         $this->assertStringNotContainsString('/admin/signup-requests', $content);
     }
 
@@ -180,11 +180,39 @@ class DemoEnvironmentTest extends TestCase
         // `database` channel forces a UUID id and breaks that table
         // (SQLSTATE 01000: Data truncated for column 'id'). App
         // notifications must be mail-only.
-        foreach (['DemoRequestNotification.php', 'RefundApprovalRequest.php'] as $file) {
+        foreach (['LeadNotification.php', 'RefundApprovalRequest.php'] as $file) {
             $content = file_get_contents($this->notificationPath($file));
             $this->assertStringContainsString("return ['mail'];", $content, "{$file} must be mail-only");
             $this->assertStringNotContainsString("'database'", $content, "{$file} must not use Laravel's database channel");
         }
+    }
+
+    #[Test]
+    public function lead_notification_config_has_roles_and_emails()
+    {
+        $content = file_get_contents($this->configPath('tenancy.php'));
+        $this->assertStringContainsString("'lead_notification_roles'", $content);
+        $this->assertStringContainsString("'lead_notification_emails'", $content);
+        $this->assertStringContainsString('TENANCY_LEAD_NOTIFICATION_EMAILS', $content);
+    }
+
+    #[Test]
+    public function lead_notifier_supports_roles_and_raw_emails()
+    {
+        $content = file_get_contents($this->basePath() . '/app/Services/LeadNotifier.php');
+        $this->assertStringContainsString('lead_notification_roles', $content);
+        $this->assertStringContainsString('lead_notification_emails', $content);
+        $this->assertStringContainsString("Notification::route('mail'", $content);
+    }
+
+    #[Test]
+    public function trial_signup_and_demo_notify_leads()
+    {
+        $wizard = file_get_contents($this->basePath() . '/app/Http/Livewire/SignupWizard.php');
+        $this->assertStringContainsString('LeadNotifier', $wizard);
+
+        $demo = file_get_contents($this->basePath() . '/app/Http/Livewire/DemoRequestForm.php');
+        $this->assertStringContainsString('LeadNotifier', $demo);
     }
 
     // =================================================================
