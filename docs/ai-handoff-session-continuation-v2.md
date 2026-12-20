@@ -386,6 +386,11 @@ Weekly via scheduler (Sundays 03:00). `client_demo` is a permanent fixture (NOT 
 - `demo.manager@widelyhr.com` / `demo123` — `hr_manager`, **scoped to the parent** (demonstrates per-company isolation)
 - Toggle with `TENANCY_DEMO_MULTI_COMPANY=false` for a single-company demo
 
+**Demo access delivery:**
+- A **"Send Demo Access"** action on a demo request (`POST /system/signup-requests/{id}/send-demo-access`, `manage_signup_requests`) emails the prospect the demo URL + shared login. Deliberately **manual** (Sales-triggered) — the shared demo login must NOT be on the public form.
+- Config: `TENANCY_DEMO_ACCESS_URL` (optional override), `TENANCY_DEMO_ACCESS_EMAIL`, `TENANCY_DEMO_ACCESS_PASSWORD`.
+- Flow: prospect submits `/demo` → internal lead notification → Sales schedules → **Send Demo Access** → guided demo → Convert to Account → own account (set-password email).
+
 > **Seeder note:** the module seeder suite is largely **stubbed** — `JobTitleSeeder` has most titles commented out, `WorkDaySeeder` is a no-op, and `OrganizationSeeder`/`EmployeeWithDependenciesSeeder` are env-gated (local/staging/development only) and create a 5,000-row USD company that conflicts with the demo company. The demo showcase therefore uses the custom `DemoDataSeeder` (NGN / Africa-Lagos, ~15 employees) rather than the module seeders. If you later want to reuse module reference data in the demo, de-stub the seeders and run them after creating the demo company.
 
 **First command after reading:**

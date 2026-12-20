@@ -72,6 +72,7 @@
 | 3.10 | Multi-company group seeded | `client_demo.companies` has 3 rows: Demo Company (parent) + Demo Foods (Lagos) + Demo Logistics (Abuja) | |
 | 3.11 | Company switcher (admin) | Log in as `demo@widelyhr.com` → the switcher lists all 3 companies + "All Companies" mode | |
 | 3.12 | Per-company isolation (scoped user) | Log in as `demo.manager@widelyhr.com` → sees ONLY "Demo Company" data (no subsidiaries) | |
+| 3.13 | Send Demo Access (Sales-triggered) | On a demo request in `/system/signup-requests?source=demo`, click the envelope icon → "Demo access sent to …"; the prospect receives the demo URL + shared login (NOT on the public form) | |
 
 ---
 

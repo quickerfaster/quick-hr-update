@@ -245,6 +245,25 @@ class DemoEnvironmentTest extends TestCase
     }
 
     #[Test]
+    public function demo_access_can_be_sent_manually()
+    {
+        // Shared demo credentials are delivered by a Sales-triggered action,
+        // NOT on the public form.
+        $this->assertFileExists($this->controllerPath('DemoAccessController.php'));
+        $this->assertFileExists($this->notificationPath('DemoAccessNotification.php'));
+
+        $routes = file_get_contents($this->librarySystemRoutesPath());
+        $this->assertStringContainsString("'/system/signup-requests/{id}/send-demo-access'", $routes);
+
+        $view = file_get_contents($this->viewPath('admin/signup-requests.blade.php'));
+        $this->assertStringContainsString('send-demo-access', $view);
+
+        $config = file_get_contents($this->configPath('tenancy.php'));
+        $this->assertStringContainsString("'demo_access_email'", $config);
+        $this->assertStringContainsString("'demo_access_password'", $config);
+    }
+
+    #[Test]
     public function resolve_tenant_routes_demo_subdomain_via_config()
     {
         $content = file_get_contents($this->middlewarePath('ResolveTenant.php'));

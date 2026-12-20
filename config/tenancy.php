@@ -92,6 +92,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Demo Access Credentials
+    |--------------------------------------------------------------------------
+    | The shared demo login, delivered to prospects by the "Send Demo Access"
+    | action on a demo request (NOT on the public form). The URL defaults to
+    | https://{demo_subdomain}.{app_domain} unless TENANCY_DEMO_ACCESS_URL is set.
+    */
+    'demo_access_url' => env('TENANCY_DEMO_ACCESS_URL'),
+    'demo_access_email' => env('TENANCY_DEMO_ACCESS_EMAIL', 'demo@widelyhr.com'),
+    'demo_access_password' => env('TENANCY_DEMO_ACCESS_PASSWORD', 'demo123'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Domain
     |--------------------------------------------------------------------------
     |

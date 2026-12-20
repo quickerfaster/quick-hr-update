@@ -146,6 +146,16 @@
                                             </button>
                                         </form>
                                     @endif
+
+                                    @if ($req->source === 'demo')
+                                        {{-- Deliver the shared demo credentials (Sales-triggered, not on the public form) --}}
+                                        <form method="POST" action="/system/signup-requests/{{ $req->id }}/send-demo-access" class="d-inline">
+                                            @csrf
+                                            <button class="btn btn-sm btn-outline-info" title="Send Demo Access">
+                                                <i class="fas fa-envelope"></i>
+                                            </button>
+                                        </form>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
