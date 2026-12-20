@@ -359,6 +359,7 @@ php artisan queue:restart
 | 8 | Double-submit protection: atomic `pending→processing` claim + `ShouldBeUnique` + idempotency guard + button disable | library routes, `ProvisionAccount`, view |
 | 9 | Converted signup starts `processing` (not `pending`) + "Converted" source badge | `SignupRequest`, view |
 | 10 | Configurable lead-notification recipients (roles + raw emails); trial signups now notify too | `LeadNotifier`, `LeadNotification`, `config/tenancy.php` |
+| 11 | On-demand demo reset command (`php artisan demo:reset [--sync]`) alongside the weekly schedule | `ResetDemoCommand`, `routes/console.php` |
 
 **Tests:** 123 tests, 207 assertions — all passing.
 
@@ -371,6 +372,15 @@ php artisan queue:restart
 TENANCY_LEAD_NOTIFICATION_ROLES="super_admin,platform_admin,sales"
 TENANCY_LEAD_NOTIFICATION_EMAILS="sales@widelyhr.com,marketing@widelyhr.com"
 ```
+
+**Demo environment reset:**
+```bash
+php artisan demo:reset --sync   # reset + reseed client_demo now
+php artisan demo:reset          # queue it (needs a worker)
+```
+Weekly via scheduler (Sundays 03:00). `client_demo` is a permanent fixture (NOT in `database_pool`).
+
+> **Seeder note:** the module seeder suite is largely **stubbed** — `JobTitleSeeder` has most titles commented out, `WorkDaySeeder` is a no-op, and `OrganizationSeeder`/`EmployeeWithDependenciesSeeder` are env-gated (local/staging/development only) and create a 5,000-row USD company that conflicts with the demo company. The demo showcase therefore uses the custom `DemoDataSeeder` (NGN / Africa-Lagos, ~15 employees) rather than the module seeders. If you later want to reuse module reference data in the demo, de-stub the seeders and run them after creating the demo company.
 
 **First command after reading:**
 ```bash

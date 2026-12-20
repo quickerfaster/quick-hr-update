@@ -60,7 +60,7 @@
 
 | # | Action | Expected Result | ✅ |
 |---|--------|-----------------|-----|
-| 3.1 | Run the reset job manually | `php artisan tinker --execute="app(\App\Jobs\ResetDemoDatabase::class)->handle();"` → completes without error (~25s) | |
+| 3.1 | Reset the demo database | `php artisan demo:reset --sync` → "Demo database reset complete." (~25s). (Or `php artisan demo:reset` to queue it.) | |
 | 3.2 | Verify seeded data | `mysql -u root -pHonestee -e "SELECT (SELECT COUNT(*) FROM client_demo.employees) AS employees, (SELECT COUNT(*) FROM client_demo.attendances) AS attendance, (SELECT COUNT(*) FROM client_demo.payroll_payslips) AS payslips;"` → 15 / 315 / 15 | |
 | 3.3 | Visit `http://demo.widelyhr.test:8000` | ResolveTenant routes to `client_demo` (check `laravel.log` for "Switched database for tenant … client_demo") | |
 | 3.4 | Log in as `demo@widelyhr.com` / `demo123` | Redirects to `/admin/dashboard` (company_admin experience) | |
@@ -68,6 +68,7 @@
 | 3.6 | Verify demo DB is NOT in the pool | `mysql -u root -pHonestee -e "SELECT COUNT(*) FROM honestee.database_pool WHERE database_name='client_demo';"` → 0 | |
 | 3.7 | Re-run the reset job | Data resets to identical counts (no duplicates, no leftovers) | |
 | 3.8 | Verify schedule | `php artisan schedule:list` → `ResetDemoDatabase` weekly Sundays 03:00 | |
+| 3.9 | On-demand freshen before a demo | `php artisan demo:reset --sync` resets + reseeds anytime (no need to wait for Sunday) | |
 
 ---
 

@@ -285,6 +285,16 @@ class DemoEnvironmentTest extends TestCase
         $this->assertStringContainsString('->sundays()', $content);
     }
 
+    #[Test]
+    public function demo_reset_on_demand_command_exists()
+    {
+        $path = $this->basePath() . '/app/Console/Commands/ResetDemoCommand.php';
+        $this->assertFileExists($path);
+        $content = file_get_contents($path);
+        $this->assertStringContainsString('demo:reset', $content);
+        $this->assertStringContainsString('ResetDemoDatabase', $content);
+    }
+
     // =================================================================
     // Onboarding emails (trial vs demo-converted)
     // =================================================================
