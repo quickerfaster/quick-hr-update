@@ -147,8 +147,10 @@
                                         </form>
                                     @endif
 
-                                    @if ($req->source === 'demo')
-                                        {{-- Deliver the shared demo credentials (Sales-triggered, not on the public form) --}}
+                                    {{-- Deliver the shared demo credentials (Sales-triggered, not on the
+                                         public form). Hidden once converted — the client then has
+                                         their own account and no longer needs the shared sandbox. --}}
+                                    @if ($req->source === 'demo' && $req->status !== 'converted')
                                         <form method="POST" action="/system/signup-requests/{{ $req->id }}/send-demo-access" class="d-inline">
                                             @csrf
                                             <button class="btn btn-sm btn-outline-info" title="Send Demo Access">

@@ -26,6 +26,13 @@ class DemoAccessController
                 'Demo access can only be sent for demo requests.');
         }
 
+        // Once converted, the client has their own account — the shared demo
+        // sandbox login is no longer relevant.
+        if ($signup->isConverted()) {
+            return redirect()->back()->with('error',
+                'This demo request has already been converted — the client has their own account.');
+        }
+
         try {
             Notification::route('mail', $signup->admin_email)->notify(
                 new DemoAccessNotification(

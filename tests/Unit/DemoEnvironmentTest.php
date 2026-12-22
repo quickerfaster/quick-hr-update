@@ -264,6 +264,18 @@ class DemoEnvironmentTest extends TestCase
     }
 
     #[Test]
+    public function demo_access_is_blocked_after_conversion()
+    {
+        // Once converted the client has their own account, so the shared
+        // demo sandbox login must not be sent again.
+        $controller = file_get_contents($this->controllerPath('DemoAccessController.php'));
+        $this->assertStringContainsString('isConverted', $controller);
+
+        $view = file_get_contents($this->viewPath('admin/signup-requests.blade.php'));
+        $this->assertStringContainsString("\$req->status !== 'converted'", $view);
+    }
+
+    #[Test]
     public function resolve_tenant_routes_demo_subdomain_via_config()
     {
         $content = file_get_contents($this->middlewarePath('ResolveTenant.php'));
