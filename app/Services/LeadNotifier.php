@@ -32,7 +32,10 @@ class LeadNotifier
             // Role-based recipients (existing user accounts)
             $roles = array_filter((array) config('tenancy.lead_notification_roles', []));
             if ($roles) {
-                foreach (User::role($roles)->get() as $user) {
+                // Platform staff live in the CENTRAL database — query there
+                // explicitly so a lead submitted on a tenant subdomain still
+                // notifies the right people.
+                foreach (User::on('central')->role($roles)->get() as $user) {
                     $user->notify($notification);
                 }
             }

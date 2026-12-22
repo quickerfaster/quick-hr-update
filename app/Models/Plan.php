@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class Plan extends Model
 {
+    /**
+     * Plans are platform-level data — always read from the CENTRAL database
+     * (see SignupRequest for why).
+     */
+    protected $connection = 'central';
+
     protected $fillable = [
         'name', 'slug', 'description',
         'price_monthly', 'price_yearly', 'price_per_employee', 'min_employees',

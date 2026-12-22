@@ -245,6 +245,24 @@ class DemoEnvironmentTest extends TestCase
     }
 
     #[Test]
+    public function leads_are_bound_to_the_central_database()
+    {
+        // A demo/signup submitted on a tenant subdomain must still land in the
+        // main DB — ResolveTenant switches the default connection otherwise.
+        $signup = file_get_contents($this->modelPath('SignupRequest.php'));
+        $this->assertStringContainsString("\$connection = 'central'", $signup);
+
+        $plan = file_get_contents($this->modelPath('Plan.php'));
+        $this->assertStringContainsString("\$connection = 'central'", $plan);
+
+        $notifier = file_get_contents($this->basePath() . '/app/Services/LeadNotifier.php');
+        $this->assertStringContainsString("User::on('central')", $notifier);
+
+        $db = file_get_contents($this->configPath('database.php'));
+        $this->assertStringContainsString("'central' =>", $db);
+    }
+
+    #[Test]
     public function demo_access_can_be_sent_manually()
     {
         // Shared demo credentials are delivered by a Sales-triggered action,

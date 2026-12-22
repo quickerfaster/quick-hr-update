@@ -360,6 +360,7 @@ php artisan queue:restart
 | 9 | Converted signup starts `processing` (not `pending`) + "Converted" source badge | `SignupRequest`, view |
 | 10 | Configurable lead-notification recipients (roles + raw emails); trial signups now notify too | `LeadNotifier`, `LeadNotification`, `config/tenancy.php` |
 | 11 | On-demand demo reset command (`php artisan demo:reset [--sync]`) alongside the weekly schedule | `ResetDemoCommand`, `routes/console.php` |
+| 12 | Leads bound to the **central** DB — a demo/signup submitted on a tenant subdomain was written to the tenant DB (ResolveTenant switches the default connection). Added a `central` connection; `SignupRequest`/`Plan` use it; `LeadNotifier` queries central users | `config/database.php`, `SignupRequest`, `Plan`, `LeadNotifier` |
 
 **Tests:** 123 tests, 207 assertions — all passing.
 

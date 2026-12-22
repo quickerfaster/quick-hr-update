@@ -6,6 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class SignupRequest extends Model
 {
+    /**
+     * Leads always live in the CENTRAL database. ResolveTenant switches the
+     * default `mysql` connection to the tenant DB on subdomains, so without
+     * this a demo/signup submitted on a tenant subdomain would be written to
+     * the wrong database.
+     */
+    protected $connection = 'central';
+
     protected $fillable = [
         'plan_id', 'company_name', 'subdomain',
         'company_email', 'company_phone', 'employee_count',
