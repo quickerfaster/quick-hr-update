@@ -277,9 +277,12 @@ class SignupOnboardingTest extends TestCase
     #[Test]
     public function onboarding_route_exists()
     {
+        // The client onboarding flow lives at /getting-started; the /onboarding
+        // URI belongs to the HR employee-onboarding wizard (hr.onboarding.wizard).
         $content = file_get_contents(dirname(__DIR__, 2) . '/routes/web.php');
-        $this->assertStringContainsString('/onboarding', $content);
+        $this->assertStringContainsString('/getting-started', $content);
         $this->assertStringContainsString("view('onboarding')", $content);
+        $this->assertStringContainsString('onboarding.client', $content);
     }
 
     #[Test]

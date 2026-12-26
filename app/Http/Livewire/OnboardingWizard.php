@@ -2,24 +2,37 @@
 
 namespace App\Http\Livewire;
 
+use App\Modules\Hr\Models\Company;
+use App\Modules\Hr\Models\Department;
+use App\Modules\Hr\Models\Location;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Livewire\Component;
+use QuickerFaster\UILibrary\Services\Invitations\InvitationService;
 
 /**
- * Post-signup onboarding wizard.
+ * Client (tenant) onboarding wizard — the first-login experience for a newly
+ * provisioned company admin.
  *
- * Guides new clients through initial setup after their account is provisioned.
+ * Step 1: Company profile (name, address, contact, currency, timezone)
+ * Step 2: Structure (departments & office locations)
+ * Step 3: Invite employees (optional, skippable)
+ * Step 4: Done — mark the company onboarded and go to the dashboard
  *
- * Step 1: Company Profile (logo, address, currency, timezone)
- * Step 2: Departments & Locations
- * Step 3: Invite Employees
- * Step 4: Done — go to dashboard
+ * Each step saves independently. The company record is the tenant's primary
+ * company, which lives in the CENTRAL database (created by ProvisionAccount),
+ * so profile writes and the onboarding flag are applied there. Departments,
+ * locations and invitations are tenant data and use the default connection.
  */
 class OnboardingWizard extends Component
 {
     public int $step = 1;
 
-    // Company Profile
+    // Company profile
+    public string $companyName = '';
     public string $companyAddress = '';
+    public string $companyEmail = '';
+    public string $companyPhone = '';
     public string $companyCurrency = 'NGN';
     public string $companyTimezone = 'Africa/Lagos';
 
@@ -32,10 +45,69 @@ class OnboardingWizard extends Component
     // Invitations
     public array $invites = [['name' => '', 'email' => '', 'role' => 'employee']];
 
+    public function mount(): void
+    {
+        $company = $this->company();
+
+        if ($company) {
+            $this->companyName = (string) ($company->name ?? '');
+            $this->companyAddress = (string) ($company->address ?? '');
+            $this->companyEmail = (string) ($company->email ?? '');
+            $this->companyPhone = (string) ($company->phone ?? '');
+            $this->companyCurrency = (string) ($company->currency_code ?: 'NGN');
+            $this->companyTimezone = (string) ($company->timezone ?: 'Africa/Lagos');
+        }
+    }
+
     public function render()
     {
         return view('livewire.onboarding-wizard');
     }
+
+    /**
+     * The tenant's primary company (central database).
+     */
+    protected function company(): ?Company
+    {
+        $user = Auth::user();
+
+        if (! $user || empty($user->company_id)) {
+            return null;
+        }
+
+        return Company::on('central')->find($user->company_id);
+    }
+
+    // ── Step 1: Company profile ─────────────────────────────────────
+
+    public function saveProfile(): void
+    {
+        $this->validate([
+            'companyName' => 'required|string|min:2|max:150',
+            'companyAddress' => 'nullable|string|max:255',
+            'companyEmail' => 'nullable|email|max:150',
+            'companyPhone' => 'nullable|string|max:30',
+            'companyCurrency' => 'required|string|size:3',
+            'companyTimezone' => 'required|string|max:50',
+        ]);
+
+        $company = $this->company();
+
+        if ($company) {
+            $company->forceFill([
+                'name' => $this->companyName,
+                'address' => $this->companyAddress,
+                'email' => $this->companyEmail,
+                'phone' => $this->companyPhone,
+                'currency_code' => $this->companyCurrency,
+                'timezone' => $this->companyTimezone,
+            ])->save();
+        }
+
+        $this->step = 2;
+    }
+
+    // ── Step 2: Departments & locations ─────────────────────────────
 
     public function addDepartment(): void
     {
@@ -59,6 +131,56 @@ class OnboardingWizard extends Component
         $this->locations = array_values($this->locations);
     }
 
+    public function saveStructure(): void
+    {
+        $this->validate([
+            'departments.*.name' => 'nullable|string|max:100',
+            'locations.*.name' => 'nullable|string|max:100',
+            'locations.*.address' => 'nullable|string|max:255',
+        ]);
+
+        $companyId = Auth::user()?->company_id;
+
+        foreach ($this->departments as $dept) {
+            $name = trim((string) ($dept['name'] ?? ''));
+
+            if ($name === '') {
+                continue;
+            }
+
+            Department::withoutCompanyScope()->firstOrCreate([
+                'company_id' => $companyId,
+                'name' => $name,
+            ]);
+        }
+
+        foreach ($this->locations as $loc) {
+            $name = trim((string) ($loc['name'] ?? ''));
+
+            if ($name === '') {
+                continue;
+            }
+
+            Location::withoutCompanyScope()->firstOrCreate(
+                ['company_id' => $companyId, 'name' => $name],
+                [
+                    'address' => $loc['address'] ?? null,
+                    'country_code' => 'NG',
+                    'timezone' => $this->companyTimezone,
+                ],
+            );
+        }
+
+        $this->step = 3;
+    }
+
+    public function skipStructure(): void
+    {
+        $this->step = 3;
+    }
+
+    // ── Step 3: Invite employees ────────────────────────────────────
+
     public function addInvite(): void
     {
         $this->invites[] = ['name' => '', 'email' => '', 'role' => 'employee'];
@@ -70,19 +192,60 @@ class OnboardingWizard extends Component
         $this->invites = array_values($this->invites);
     }
 
-    public function goToStep(int $step): void
+    public function sendInvites(): void
     {
-        $this->step = $step;
+        $this->validate([
+            'invites.*.email' => 'nullable|email',
+            'invites.*.role' => 'nullable|string|max:50',
+        ]);
+
+        $user = Auth::user();
+        $companyId = $user?->company_id;
+        $service = app(InvitationService::class);
+
+        foreach ($this->invites as $invite) {
+            $email = trim((string) ($invite['email'] ?? ''));
+
+            if ($email === '') {
+                continue;
+            }
+
+            try {
+                $service->create(
+                    $email,
+                    $invite['role'] ?: 'employee',
+                    null,
+                    null,
+                    $user?->id,
+                    $companyId,
+                );
+            } catch (\Throwable $e) {
+                // A single failed invite must not block onboarding.
+                Log::warning('Onboarding invitation failed', [
+                    'email' => $email,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $this->step = 4;
     }
 
-    public function complete(): void
+    public function skipInvites(): void
     {
-        // In a full implementation, this would:
-        // 1. Save company profile settings
-        // 2. Create departments and locations
-        // 3. Send employee invitations
-        // For Phase 4 MVP, we just show the success screen
+        $this->step = 4;
+    }
 
-        $this->step = 5;
+    // ── Step 4: Done ────────────────────────────────────────────────
+
+    public function finish()
+    {
+        $company = $this->company();
+
+        if ($company) {
+            $company->markOnboardingComplete();
+        }
+
+        return redirect()->to('/admin/dashboard');
     }
 }

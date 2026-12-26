@@ -50,6 +50,7 @@ class WelcomeNotification extends Notification
                 ->line('To get started, set your password using the button below:')
                 ->action('Set Your Password', $this->setPasswordUrl)
                 ->line("Once set, you'll access your portal at {$portalHost}.")
+                ->line("On your first login we'll guide you through a short setup — company profile, structure, and inviting your team.")
                 ->line('This link expires in 60 minutes. If it has expired, use "Forgot password" on the login page.')
                 ->salutation('Welcome aboard,<br>The WidelyHR Team');
         }
@@ -61,6 +62,7 @@ class WelcomeNotification extends Notification
             ->line("Your WidelyHR account for **{$this->companyName}** is ready.")
             ->line('Log in with the email address and password you chose:')
             ->action($portalHost, $portalUrl)
+            ->line("On your first login we'll guide you through a short setup — company profile, structure, and inviting your team.")
             ->line('In the meantime, you can:')
             ->line('- Prepare your employee list for import')
             ->line('- Gather your company policies (attendance, leave, payroll)')

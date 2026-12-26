@@ -65,9 +65,9 @@ class FortifyServiceProvider extends ServiceProvider
                         $user->hasRole('employee') && !$user->hasAnyRole(['super_admin', 'company_admin'])
                             => redirect()->intended('/hr/my-portal'),
 
-                        // Admins → Admin dashboard (user/role/permission management)
+                        // Admins → first-login onboarding, else Admin dashboard
                         $user->hasAnyRole(['super_admin', 'company_admin'])
-                            => redirect()->intended('/admin/dashboard'),
+                            => $this->adminLanding($user),
 
                         // Payroll officers → Payroll dashboard (full config + processing view)
                         // Phase 1-3: payroll module is disabled; falls through to default
@@ -82,6 +82,24 @@ class FortifyServiceProvider extends ServiceProvider
                         default
                             => redirect()->intended('/hr/my-portal'),
                     };
+                }
+
+                /**
+                 * A tenant admin whose company has not completed first-run setup
+                 * is sent to the client onboarding flow; everyone else to the
+                 * admin dashboard.
+                 */
+                protected function adminLanding($user)
+                {
+                    if ($user->hasRole('company_admin') && ! empty($user->company_id)) {
+                        $company = \App\Modules\Hr\Models\Company::on('central')->find($user->company_id);
+
+                        if ($company && $company->needsOnboarding()) {
+                            return redirect()->to(route('onboarding.client'));
+                        }
+                    }
+
+                    return redirect()->intended('/admin/dashboard');
                 }
             };
         });

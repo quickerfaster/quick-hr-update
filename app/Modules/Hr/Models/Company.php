@@ -21,7 +21,11 @@ class Company extends BaseCompany
 
 
     protected $fillable = [
-        'name', 'subdomain', 'level', 'parent_company_id', 'status', 'billing_email', 'billing_address_line_1', 'billing_address_line_2', 'billing_city', 'billing_state_code', 'billing_postal_code', 'billing_country_code', 'timezone', 'currency_code', 'is_placeholder'
+        'name', 'subdomain', 'level', 'parent_company_id', 'status', 'billing_email', 'billing_address_line_1', 'billing_address_line_2', 'billing_city', 'billing_state_code', 'billing_postal_code', 'billing_country_code', 'timezone', 'currency_code', 'is_placeholder',
+        // Company profile (set during first-login onboarding)
+        'logo', 'email', 'phone', 'website', 'address', 'city', 'state_code', 'country_code', 'postal_code',
+        // First-login onboarding state
+        'onboarding_completed', 'onboarding_completed_at',
     ];
 
     protected $guarded = [
@@ -29,7 +33,9 @@ class Company extends BaseCompany
     ];
 
     protected $casts = [
-        'is_placeholder' => 'boolean'
+        'is_placeholder' => 'boolean',
+        'onboarding_completed' => 'boolean',
+        'onboarding_completed_at' => 'datetime',
     ];
 
     protected $attributes = [
@@ -101,6 +107,25 @@ class Company extends BaseCompany
     public function parentCompany(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(\App\Modules\Hr\Models\Company::class, 'parent_company_id', 'id');
+    }
+
+    /**
+     * Whether this company still needs first-run onboarding.
+     */
+    public function needsOnboarding(): bool
+    {
+        return ! $this->onboarding_completed;
+    }
+
+    /**
+     * Mark first-run onboarding as complete for this company.
+     */
+    public function markOnboardingComplete(): void
+    {
+        $this->forceFill([
+            'onboarding_completed' => true,
+            'onboarding_completed_at' => now(),
+        ])->save();
     }
 
     /**

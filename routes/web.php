@@ -120,10 +120,13 @@ Route::post('/system/refunds/{id}/approve', [\App\Http\Controllers\RefundControl
 Route::post('/system/refunds/{id}/reject', [\App\Http\Controllers\RefundController::class, 'reject'])
     ->middleware(['web', 'auth', 'can:approve_refunds']);
 
-// Onboarding (post-signup setup wizard)
-Route::get('/onboarding', function () {
+// Client onboarding (post-signup first-login setup).
+// NOTE: deliberately NOT at /onboarding — that URI belongs to the HR
+// employee-onboarding wizard (hr.onboarding.wizard). Keeping them distinct
+// avoids the route collision that previously shadowed the employee wizard.
+Route::get('/getting-started', function () {
     return view('onboarding');
-})->name('onboarding');
+})->middleware(['auth', 'qf.resolve-company-context'])->name('onboarding.client');
 
 // Payment Webhooks (no CSRF protection — external service calls these)
 Route::post('/webhooks/paystack', [\App\Http\Controllers\PaymentWebhookController::class, 'paystack'])

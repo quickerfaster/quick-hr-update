@@ -29,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureModuleDashboardAccess::class,
             \App\Modules\Hr\Http\Middleware\RedirectEssUsersFromAdminViews::class,
             \App\Modules\Attendance\Http\Middleware\SetUserTimezone::class,
+            // First-login onboarding gate: redirects a new tenant admin to the
+            // client onboarding flow until their company setup is complete.
+            \App\Http\Middleware\EnsureCompanyOnboarded::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
