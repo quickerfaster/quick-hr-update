@@ -486,13 +486,26 @@ class DemoEnvironmentTest extends TestCase
     }
 
     /**
-     * The UI Library lives outside the consuming app (path repository
-     * with symlink). Resolve it relative to the consuming app base:
-     * /Users/mac/Projects/LaravelProjects/hr-consuming-app
-     *   → /Users/mac/Projects/Libraries/ui-library
+     * The UI Library is installed via a Composer path repository, so it is
+     * always available under vendor/ (symlinked or mirrored). Resolve it
+     * there first, then fall back to a sibling checkout for either the
+     * Windows layout (C:\Projects\Laravel\ui-library) or the legacy macOS
+     * layout (…/Projects/Libraries/ui-library).
      */
     private function librarySystemRoutesPath(): string
     {
-        return dirname(__DIR__, 4) . '/Libraries/ui-library/src/Core/System/Routes/web.php';
+        $candidates = [
+            $this->basePath() . '/vendor/quicker-faster/ui-library/src/Core/System/Routes/web.php',
+            dirname(__DIR__, 3) . '/ui-library/src/Core/System/Routes/web.php',
+            dirname(__DIR__, 4) . '/Libraries/ui-library/src/Core/System/Routes/web.php',
+        ];
+
+        foreach ($candidates as $path) {
+            if (file_exists($path)) {
+                return $path;
+            }
+        }
+
+        return $candidates[0];
     }
 }

@@ -13,7 +13,7 @@
 
         {
             "type": "path",
-            "url": "/Users/mac/Projects/Libraries/ui-library",
+            "url": "C:/Projects/Laravel/ui-library",
             "options": {
                 "symlink": true
             }

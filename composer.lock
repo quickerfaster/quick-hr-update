@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "96f0d2dee159e4ebb1dd7d9909006fa4",
+    "content-hash": "f01eb7105af760f1607f3e81abfde762",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5266,8 +5266,8 @@
             "version": "2.0.0",
             "dist": {
                 "type": "path",
-                "url": "/Users/mac/Projects/Libraries/ui-library",
-                "reference": "c79d6639ffdc91670ad064c4b7491a313b5af9ba"
+                "url": "C:/Projects/Laravel/ui-library",
+                "reference": "9853de6d22c6b66dd2b7dc62274121d0fe8b519c"
             },
             "require": {
                 "barryvdh/laravel-dompdf": "^3.0",
@@ -11829,5 +11829,5 @@
         "php": "^8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.11.0"
 }
