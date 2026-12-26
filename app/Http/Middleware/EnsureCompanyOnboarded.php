@@ -34,9 +34,11 @@ class EnsureCompanyOnboarded
             return $next($request);
         }
 
-        // Never gate the onboarding flow itself or auth screens.
-        if ($request->routeIs('onboarding.client', 'logout', 'login')
-            || $request->is('getting-started*', 'login', 'logout', 'register', 'forgot-password*', 'reset-password*')) {
+        // Never gate the onboarding flow itself, auth screens, or the
+        // invitation-accept flow (an authenticated admin may open an
+        // invitation link to test it).
+        if ($request->routeIs('onboarding.client', 'logout', 'login', 'invitations.accept')
+            || $request->is('getting-started*', 'login', 'logout', 'register', 'forgot-password*', 'reset-password*', 'invitations/accept*')) {
             return $next($request);
         }
 

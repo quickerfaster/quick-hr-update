@@ -47,6 +47,17 @@ class OnboardingWizard extends Component
 
     public function mount(): void
     {
+        $user = Auth::user();
+
+        // Only the tenant admin runs the CLIENT onboarding wizard. Employees
+        // (and any other role) must never see it — they have their own
+        // post-invitation onboarding. Redirect them to their portal.
+        if (! $user || ! $user->hasRole('company_admin')) {
+            $this->redirect('/hr/my-portal');
+
+            return;
+        }
+
         $company = $this->company();
 
         if ($company) {
@@ -76,6 +87,21 @@ class OnboardingWizard extends Component
         }
 
         return Company::on('central')->find($user->company_id);
+    }
+
+    /**
+     * Mark the tenant's onboarding complete as soon as the client finishes
+     * the wizard — not only when they click the final button. This prevents
+     * the company being left in a "needs onboarding" state if the client
+     * closes the browser on the success screen.
+     */
+    protected function markOnboarded(): void
+    {
+        $company = $this->company();
+
+        if ($company && $company->needsOnboarding()) {
+            $company->markOnboardingComplete();
+        }
     }
 
     // ── Step 1: Company profile ─────────────────────────────────────
@@ -228,11 +254,17 @@ class OnboardingWizard extends Component
             }
         }
 
+        // Mark onboarding complete now — the client has finished the wizard.
+        // (The final "Go to Dashboard" button is just a redirect.)
+        $this->markOnboarded();
+
         $this->step = 4;
     }
 
     public function skipInvites(): void
     {
+        $this->markOnboarded();
+
         $this->step = 4;
     }
 
