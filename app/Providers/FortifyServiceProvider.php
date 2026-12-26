@@ -91,7 +91,11 @@ class FortifyServiceProvider extends ServiceProvider
                  */
                 protected function adminLanding($user)
                 {
-                    if ($user->hasRole('company_admin') && ! empty($user->company_id)) {
+                    // The shared demo sandbox is never onboarded.
+                    $demo = config('tenancy.demo_subdomain');
+                    $isDemo = $demo && explode('.', request()->getHost())[0] === $demo;
+
+                    if (! $isDemo && $user->hasRole('company_admin') && ! empty($user->company_id)) {
                         $company = \App\Modules\Hr\Models\Company::on('central')->find($user->company_id);
 
                         if ($company && $company->needsOnboarding()) {
