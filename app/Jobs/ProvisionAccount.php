@@ -217,6 +217,30 @@ class ProvisionAccount implements ShouldQueue, ShouldBeUnique
                 ]);
             }
 
+            // 6b. Seed HR roles in the TENANT database. The platform-staff
+            //     migration seeds platform roles (super_admin, etc.), but HR
+            //     roles (employee, hr_manager, supervisor, recruiter,
+            //     payroll_officer) are only created by HrRoleSeeder which is
+            //     not run during tenant provisioning. Without these, invitation
+            //     acceptance fails with "RoleDoesNotExist: employee".
+            if ($databaseName) {
+                $hrRoles = ['employee', 'hr_manager', 'supervisor', 'recruiter', 'payroll_officer'];
+                $tenant = DB::connection('client');
+
+                foreach ($hrRoles as $roleName) {
+                    $tenant->table('roles')->insertOrIgnore([
+                        'name' => $roleName,
+                        'guard_name' => 'web',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                Log::info('HR roles seeded in tenant database', [
+                    'database' => $databaseName,
+                ]);
+            }
+
             // 7. Create subscription — only when a plan is set. Demo/manual
             //    requests carry no plan and must be converted (not approved);
             //    this guard also prevents a NOT NULL plan_id crash.
