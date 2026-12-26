@@ -307,12 +307,76 @@ Admin approves signup request
   → ProvisionAccount job dispatched
     → DatabasePool::getNextAvailable() → picks 'client_003'
     → runMigrations('client_003') → creates all tables
-    → INSERT INTO companies (database_name='client_003', subdomain='acme')
+    → INSERT INTO companies (database_name='client_003', subdomain='acme') → main DB
+    → INSERT INTO companies (same company) → tenant DB ← CRITICAL for FK integrity
     → INSERT INTO users (company_id=X) → main DB
     → INSERT INTO client_003.users (same user) → tenant DB ← CRITICAL for auth
     → UPDATE database_pool SET status='assigned', company_id=X
     → Send welcome email
 ```
+
+---
+
+## Queue Architecture (Multi-Tenant)
+
+### The Problem
+
+`ResolveTenant` switches the default database connection to the tenant DB on subdomain requests. When a job is dispatched (e.g. `Mail::to(...)->queue(...)`), Laravel queues it on the **current** database connection — which is the tenant DB. But `php artisan queue:work` (and `worker.sh` on cPanel) runs on the **central** domain and watches the central `jobs` table. Tenant-queued jobs are never processed.
+
+### The Solution: `DB_QUEUE_CONNECTION=central`
+
+[`config/queue.php`](../config/queue.php:40) supports a `DB_QUEUE_CONNECTION` env var that overrides which database connection the queue uses. Setting it to `central` routes **all** queued jobs to the main database, regardless of which tenant subdomain dispatched them.
+
+```env
+# .env
+QUEUE_CONNECTION=database
+DB_QUEUE_CONNECTION=central
+```
+
+A single `php artisan queue:work` process (or `worker.sh` on cPanel) watches the central `jobs` table and processes everything — mail, notifications, provisioning, etc.
+
+### When a Job Needs Tenant Data
+
+Jobs that need tenant data (e.g. payroll processing, attendance calculation) must **switch the database themselves** in their `handle()` method. [`ProvisionAccount`](../app/Jobs/ProvisionAccount.php:284) demonstrates the pattern:
+
+```php
+// In the job's handle() method:
+config(['database.connections.client' => [
+    'driver'   => 'mysql',
+    'host'     => config('database.connections.mysql.host'),
+    'port'     => config('database.connections.mysql.port'),
+    'database' => $databaseName,       // e.g. 'client_001'
+    'username' => config('database.connections.mysql.username'),
+    'password' => config('database.connections.mysql.password'),
+]]);
+
+DB::purge('client');
+// Now use DB::connection('client') for tenant-specific queries
+```
+
+The `HasTenantDatabase` trait ([`app/Traits/HasTenantDatabase.php`](../app/Traits/HasTenantDatabase.php)) provides a reusable pattern: capture the tenant context in `__construct()` and restore it in `handle()`.
+
+### cPanel / Production
+
+[`worker.sh`](../worker.sh) runs a single `php artisan queue:work` process with a lock file to prevent overlapping runs. With `DB_QUEUE_CONNECTION=central`, this single worker processes all jobs for all tenants — exactly the architecture `worker.sh` was designed for before multi-tenancy.
+
+### Adding a New Job — Checklist
+
+1. **Mail / notification jobs** (no tenant data needed): just dispatch normally — they go to the central queue automatically.
+2. **Tenant-data jobs** (need tenant DB access):
+   - Store the tenant identifier (`database_name` or `company_id`) in the job's constructor.
+   - Use `HasTenantDatabase` trait, OR manually switch the DB in `handle()` (see `ProvisionAccount`).
+   - Dispatch from the tenant subdomain (the constructor captures the context).
+3. **Always test** with the queue worker running: `php artisan queue:work`.
+
+### Why Not Per-Tenant Workers?
+
+Running a queue worker per tenant database is not practical:
+- cPanel shared hosting has limited resources.
+- Each worker consumes memory (~20-50 MB).
+- For dozens of tenants, that's unsustainable.
+
+The central-queue approach is the standard recommendation for database-per-tenant architectures on shared hosting. Both Stancl/Tenancy and Spatie Multitenancy document this as a valid pattern for mail/notification jobs.
 
 ---
 
