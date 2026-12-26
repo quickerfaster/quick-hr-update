@@ -147,6 +147,48 @@ class ProvisionAccount implements ShouldQueue, ShouldBeUnique
                 ]);
             }
 
+            // 5c. Replicate the company into the TENANT database so foreign
+            //     keys (departments.company_id, locations.company_id, etc.)
+            //     are satisfied. Without this, the onboarding wizard fails
+            //     with an integrity constraint violation because the tenant
+            //     DB's companies table has no matching row.
+            if ($databaseName) {
+                $tenant = DB::connection('client');
+
+                $existingCompany = $tenant->table('companies')
+                    ->where('id', $companyId)
+                    ->first();
+
+                if ($existingCompany) {
+                    $tenant->table('companies')->where('id', $companyId)->update([
+                        'name' => $signup->company_name,
+                        'subdomain' => $signup->subdomain,
+                        'email' => $signup->company_email,
+                        'phone' => $signup->company_phone,
+                        'database_name' => $databaseName,
+                        'is_active' => true,
+                        'updated_at' => now(),
+                    ]);
+                } else {
+                    $tenant->table('companies')->insert([
+                        'id' => $companyId,
+                        'name' => $signup->company_name,
+                        'subdomain' => $signup->subdomain,
+                        'email' => $signup->company_email,
+                        'phone' => $signup->company_phone,
+                        'database_name' => $databaseName,
+                        'is_active' => true,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                Log::info('Company replicated to tenant database', [
+                    'company_id' => $companyId,
+                    'database' => $databaseName,
+                ]);
+            }
+
             // 6. Assign the company_admin role.
             //    CRITICAL: the role must exist AND be assigned in the TENANT
             //    database — that's where the user authenticates and where roles
