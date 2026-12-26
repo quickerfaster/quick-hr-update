@@ -70,7 +70,11 @@ class EnsureCompanyOnboarded
             return false;
         }
 
-        return $request->getHost() === $demo . '.' . config('tenancy.app_domain');
+        // Match the first host label so this works for any base domain
+        // (e.g. demo.widelyhr.test AND demo.hr-consuming-app.test).
+        $label = explode('.', $request->getHost())[0] ?? null;
+
+        return $label === $demo;
     }
 
     /**
