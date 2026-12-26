@@ -269,7 +269,12 @@ class ProvisionAccount implements ShouldQueue, ShouldBeUnique
 
             $domain = config('tenancy.app_domain', 'widelyhr.com');
 
-            return "https://{$signup->subdomain}.{$domain}/reset-password/{$token}?email="
+            // Use http:// on local (php artisan serve doesn't do TLS) and
+            // include the port so the link works out of the box.
+            $scheme = app()->environment('local') ? 'http' : 'https';
+            $port = app()->environment('local') ? ':8000' : '';
+
+            return "{$scheme}://{$signup->subdomain}.{$domain}{$port}/reset-password/{$token}?email="
                 . urlencode($signup->admin_email);
         } catch (\Throwable $e) {
             Log::warning('Failed to create tenant password reset link', [
