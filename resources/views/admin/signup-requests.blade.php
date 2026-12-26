@@ -22,6 +22,19 @@
             <div class="alert alert-danger">{{ session('error') }}</div>
         @endif
 
+        {{-- In-app workflow help — so staff don't have to remember the button
+             semantics (Convert vs Send Demo Access). Native <details>, no JS. --}}
+        <details class="alert alert-info py-2">
+            <summary class="fw-semibold" style="cursor: pointer;">
+                <i class="fas fa-circle-question me-1"></i>How this works
+            </summary>
+            <ul class="mb-0 small mt-2">
+                <li><strong>Trial</strong> (from <code>/signup</code>): click <strong>Approve</strong> to provision — the client logs in with the password they chose.</li>
+                <li><strong>Demo</strong> (from <code>/demo</code>): click the <strong>envelope</strong> to email the shared demo login, then <strong>Convert</strong> once they buy.</li>
+                <li><strong>Convert</strong> and <strong>Send Demo Access</strong> are different stages — a pending demo shows both. The envelope hides after conversion.</li>
+            </ul>
+        </details>
+
         @php
             $sourceParam = request('source') ? '&source=' . request('source') : '';
         @endphp

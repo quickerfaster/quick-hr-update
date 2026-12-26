@@ -391,6 +391,7 @@ Weekly via scheduler (Sundays 03:00). `client_demo` is a permanent fixture (NOT 
 - A **"Send Demo Access"** action on a demo request (`POST /system/signup-requests/{id}/send-demo-access`, `manage_signup_requests`) emails the prospect the demo URL + shared login. Deliberately **manual** (Sales-triggered) — the shared demo login must NOT be on the public form.
 - Config: `TENANCY_DEMO_ACCESS_URL` (optional override), `TENANCY_DEMO_ACCESS_EMAIL`, `TENANCY_DEMO_ACCESS_PASSWORD`.
 - Flow: prospect submits `/demo` → internal lead notification → Sales schedules → **Send Demo Access** → guided demo → Convert to Account → own account (set-password email).
+- **User guide:** [`docs/user/sales/README.md`](user/sales/README.md) — the lead/demo workflow (buttons, sequence, statuses, FAQ). Also surfaced in-app via a "How this works" panel on `/system/signup-requests`.
 
 > **Seeder note:** the module seeder suite is largely **stubbed** — `JobTitleSeeder` has most titles commented out, `WorkDaySeeder` is a no-op, and `OrganizationSeeder`/`EmployeeWithDependenciesSeeder` are env-gated (local/staging/development only) and create a 5,000-row USD company that conflicts with the demo company. The demo showcase therefore uses the custom `DemoDataSeeder` (NGN / Africa-Lagos, ~15 employees) rather than the module seeders. If you later want to reuse module reference data in the demo, de-stub the seeders and run them after creating the demo company.
 

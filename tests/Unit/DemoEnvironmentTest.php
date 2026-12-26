@@ -294,6 +294,18 @@ class DemoEnvironmentTest extends TestCase
     }
 
     #[Test]
+    public function lead_workflow_is_documented_and_surfaced_in_app()
+    {
+        // User-facing guide
+        $this->assertFileExists($this->basePath() . '/docs/user/sales/README.md');
+
+        // In-app "How this works" panel on the signup-requests page
+        $view = file_get_contents($this->viewPath('admin/signup-requests.blade.php'));
+        $this->assertStringContainsString('How this works', $view);
+        $this->assertStringContainsString('Send Demo Access', $view);
+    }
+
+    #[Test]
     public function resolve_tenant_routes_demo_subdomain_via_config()
     {
         $content = file_get_contents($this->middlewarePath('ResolveTenant.php'));
