@@ -135,26 +135,28 @@
                                                     </option>
                                                 @endforeach
                                             </select>
-                                            <button class="btn btn-sm btn-info" title="Convert to Account">
+                                            <button class="btn btn-sm btn-info"
+                                                title="Convert to a customer account (post-sale) — the client gets a 'set your password' email">
                                                 <i class="fas fa-rocket me-1"></i>Convert
                                             </button>
                                         </form>
                                         <form method="POST" action="/system/signup-requests/{{ $req->id }}/reject" class="d-inline">
                                             @csrf
-                                            <button class="btn btn-sm btn-danger" title="Reject">
+                                            <button class="btn btn-sm btn-danger" title="Reject this demo request">
                                                 <i class="fas fa-times"></i>
                                             </button>
                                         </form>
                                     @elseif ($req->status === 'pending')
                                         <form method="POST" action="/system/signup-requests/{{ $req->id }}/approve" class="d-inline">
                                             @csrf
-                                            <button class="btn btn-sm btn-success" title="Approve">
+                                            <button class="btn btn-sm btn-success"
+                                                title="Approve & provision — the client logs in with the password they chose">
                                                 <i class="fas fa-check"></i>
                                             </button>
                                         </form>
                                         <form method="POST" action="/system/signup-requests/{{ $req->id }}/reject" class="d-inline">
                                             @csrf
-                                            <button class="btn btn-sm btn-danger" title="Reject">
+                                            <button class="btn btn-sm btn-danger" title="Reject this request">
                                                 <i class="fas fa-times"></i>
                                             </button>
                                         </form>
@@ -166,7 +168,8 @@
                                     @if ($req->source === 'demo' && $req->status !== 'converted')
                                         <form method="POST" action="/system/signup-requests/{{ $req->id }}/send-demo-access" class="d-inline">
                                             @csrf
-                                            <button class="btn btn-sm btn-outline-info" title="Send Demo Access">
+                                            <button class="btn btn-sm btn-outline-info"
+                                                title="Email the shared demo login (pre-sale) — do this before the demo call">
                                                 <i class="fas fa-envelope"></i>
                                             </button>
                                         </form>
