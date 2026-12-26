@@ -48,3 +48,4 @@ public/downloads/*.apk
 # Android local config (machine-specific)
 android-clock-app/local.properties
 android-kiosk/local.properties
+storage/tmp/ 
