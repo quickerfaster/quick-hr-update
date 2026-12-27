@@ -4,6 +4,53 @@
 
 ---
 
+## Session 3 — Windows Migration + Client Onboarding (2026-12-26)
+
+> **The dev environment moved from macOS to Windows 11.** All paths are now
+> `C:\Projects\Laravel\hr-consuming-app` (app) and `C:\Projects\Laravel\ui-library` (package).
+
+### 3.1 Windows migration
+- Cloned both repos; `composer.json` path repo → `C:/Projects/Laravel/ui-library`.
+- `.env` created (MySQL `honestee`/root, `MAIL_MAILER=smtp` → Mailpit on `127.0.0.1:1025`).
+- Databases created: `honestee`, `client_001`–`client_010`, `client_demo`.
+- Hosts entries: `hr-consuming-app.test`, `demo.hr-consuming-app.test`, `test-company-1.widelyhr.test`, `test-company-2.widelyhr.test`.
+- **Windows-specific fixes (local, in `vendor/` — gitignored):**
+  - `TEMP`/`TMP` env vars set to `storage/tmp` (PHP couldn't create temp files → POST data discarded → Livewire 419/HTML errors).
+  - `ServeCommand::$passthroughVariables` — added `TEMP`/`TMP` (Laravel strips them on Windows).
+  - `server.php` — reverted a local debug hack that wrote to `php://stdout`.
+
+### 3.2 Client (tenant) onboarding — NEW
+- **Migration** `2026_12_26_000001_add_onboarding_to_companies_table.php` — adds `onboarding_completed` + `onboarding_completed_at` to `companies`.
+- **`Company` model** — `needsOnboarding()` / `markOnboardingComplete()`.
+- **`EnsureCompanyOnboarded` middleware** — first-login gate; redirects a `company_admin` to `/getting-started` until their company is set up. Excludes the shared demo, auth screens, and `invitations/accept*`.
+- **`/getting-started`** route (`onboarding.client`) — the client onboarding wizard. **`/onboarding` now belongs to the HR employee wizard** (the collision is fixed).
+- **`OnboardingWizard`** — functional: company profile, departments, locations, invitations. Restricted to `company_admin`; marks the company onboarded when the invite step completes.
+- **`FortifyServiceProvider`** — login redirect sends a new `company_admin` to onboarding (demo excluded).
+- **Tests** — `ClientOnboardingTest`; `SignupOnboardingTest` updated.
+- **Docs** — `docs/project/onboarding-first-login-analysis.md` (full analysis + business-model alignment).
+
+### 3.3 Provisioning fixes
+- **Company replicated to the tenant DB** (step 5c) — FK integrity for departments/locations.
+- **HR roles seeded in the tenant DB** (step 6b) — `employee`, `hr_manager`, `supervisor`, `recruiter`, `payroll_officer` (invitation acceptance failed with `RoleDoesNotExist`).
+- **Password-reset links** use `http://` + `:8000` in local env.
+
+### 3.4 Queue architecture (multi-tenant)
+- **`DB_QUEUE_CONNECTION=central`** — all queued jobs go to the central DB, so a single `worker.sh` process handles every tenant. Documented in `docs/ai-handoff-tenant-middleware.md`.
+- **`InvitationMail` (library)** — removed `SerializesModels`; the model is serialized as a plain object so the central worker doesn't try to restore a tenant-owned model by ID.
+
+### 3.5 Commits
+**Consuming app (`feature/multitenancy`):** `5281b97` (Windows migration), `7b7946e` (onboarding feature), `d189626`/`310d4d7` (demo exclusions), `bc55146` (http reset links), `925509d` (gitignore), `3ca51f3` (company replication), `ef3fe00` (central queue), `d57af5f` (queue docs), `d20c424` (HR roles), `274ce8c` (gitignore), `6c0a9c0` (wizard role + completion).
+
+**Library (`main`):** `924d56c` (InvitationMail serialization).
+
+### 3.6 Known follow-ups
+- Level-2 per-company onboarding (when an admin adds a company).
+- Persistent "Getting Started" checklist + progress/resume.
+- Sample data / empty-state CTAs.
+- Library tour fix (`app_tour.steps` vs `app_tour.workspace`) + re-enable the onboarding task widget.
+
+---
+
 ## Project Overview
 
 **WidelyHR** — Nigerian HR SaaS with:
@@ -78,6 +125,7 @@ Level 2: Company scoping within a database (HasCompanyScope)
 4. EnsureModuleDashboardAccess
 5. RedirectEssUsersFromAdminViews
 6. SetUserTimezone
+7. EnsureCompanyOnboarded ← first-login gate (company_admin → /getting-started)
 ```
 
 **Note:** `qf.resolve-company-context` moved from global web to route groups (after `auth`) in all 8 module route files. This ensures `CompanyProvider::getCurrentCompanyId($user)` has access to the authenticated user.
