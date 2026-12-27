@@ -161,8 +161,12 @@
             @if ($step === 4)
                 <div class="text-center py-4">
                     <i class="fas fa-rocket text-primary" style="font-size: 64px;"></i>
-                    <h5 class="mt-3">You're All Set!</h5>
-                    <p class="text-muted">Your WidelyHR workspace is ready. Start managing your team.</p>
+                    <h5 class="mt-3">Guided Setup Saved</h5>
+                    <p class="text-muted">
+                        Your company profile, structure and invitations are saved. Your
+                        <strong>Getting Started</strong> checklist on the dashboard tracks any
+                        remaining steps — you can finish or skip them any time.
+                    </p>
                     <button class="btn btn-primary btn-lg mt-2" wire:click="finish" wire:loading.attr="disabled" type="button">
                         <span wire:loading.remove wire:target="finish"><i class="fas fa-arrow-right me-1"></i> Go to Dashboard</span>
                         <span wire:loading wire:target="finish">Finishing…</span>

@@ -70,10 +70,13 @@ class ClientOnboardingTest extends TestCase
             $this->basePath() . '/app/Http/Middleware/EnsureCompanyOnboarded.php'
         );
         $this->assertStringContainsString("hasRole('company_admin')", $content);
-        $this->assertStringContainsString("route('onboarding.client')", $content);
         $this->assertStringContainsString("config('tenancy.demo_subdomain')", $content);
         // Resolves the company from the central registry.
         $this->assertStringContainsString("Company::on('central')", $content);
+        // The gate now lands admins on the dashboard (checklist visible) and
+        // keeps the guided wizard route (/getting-started) accessible.
+        $this->assertStringContainsString("route('admin.dashboard')", $content);
+        $this->assertStringContainsString("'onboarding.client'", $content);
     }
 
     #[Test]
@@ -88,8 +91,11 @@ class ClientOnboardingTest extends TestCase
     {
         $content = file_get_contents($this->basePath() . '/app/Providers/FortifyServiceProvider.php');
         $this->assertStringContainsString('adminLanding', $content);
-        $this->assertStringContainsString("route('onboarding.client')", $content);
         $this->assertStringContainsString('needsOnboarding', $content);
+        // New tenant admins land on the dashboard, where the persistent
+        // Getting Started checklist is shown (resumable until complete).
+        $this->assertStringContainsString('/admin/dashboard', $content);
+        $this->assertStringContainsString('CompanyOnboardingChecklist', $content);
     }
 
     // =================================================================

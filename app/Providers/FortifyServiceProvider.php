@@ -85,9 +85,11 @@ class FortifyServiceProvider extends ServiceProvider
                 }
 
                 /**
-                 * A tenant admin whose company has not completed first-run setup
-                 * is sent to the client onboarding flow; everyone else to the
-                 * admin dashboard.
+                 * A tenant admin always lands on the admin dashboard. For a
+                 * company that has not finished first-run setup, the persistent
+                 * "Getting Started" checklist is shown there (resumable until
+                 * every task is completed or skipped). The guided wizard stays
+                 * available from the checklist via onboarding.client.
                  */
                 protected function adminLanding($user)
                 {
@@ -99,7 +101,13 @@ class FortifyServiceProvider extends ServiceProvider
                         $company = \App\Modules\Hr\Models\Company::on('central')->find($user->company_id);
 
                         if ($company && $company->needsOnboarding()) {
-                            return redirect()->to(route('onboarding.client'));
+                            $checklist = \App\Services\Onboarding\CompanyOnboardingChecklist::forCompany($company);
+
+                            // Every checklist task already completed or skipped?
+                            // Resolve the legacy onboarding flag.
+                            if ($checklist && $checklist->isResolved()) {
+                                $company->markOnboardingComplete();
+                            }
                         }
                     }
 

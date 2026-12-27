@@ -10,5 +10,8 @@
         'context_menu' => ['enabled' => false],
     ]"
 >
+    {{-- Persistent "Getting Started" checklist for tenant admins (hidden once resolved). --}}
+    <livewire:company-onboarding-checklist />
+
     <livewire:qf.dashboard config-key="admin.dashboards.dashboard" />
 </x-qf::navigation-layout>

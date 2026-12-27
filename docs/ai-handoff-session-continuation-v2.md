@@ -4,6 +4,38 @@
 
 ---
 
+## Session 4 — Persistent "Getting Started" Checklist (2026-12-27)
+
+> **Persistent, resumable client onboarding checklist with progress.** The
+> blocking wizard is replaced as the first-login landing by the admin
+> dashboard + checklist; the guided wizard at `/getting-started` remains
+> available from the checklist.
+
+### 4.1 What was built
+- **`config/onboarding.php`** — config-driven task definitions: `company_profile`, `structure`, `people`, `policies`, `first_win` (title, description, icon, CTA, named route, order, skippable, auto-detect strategy).
+- **Migration** `2026_12_27_000001_create_company_onboarding_tasks_table.php` — per-company task status (`pending` / `completed` / `skipped`) with `unique(company_id, task_key)`.
+- **`App\Models\CompanyOnboardingTask`** — central-connection model with status helpers + `markCompleted()` / `markSkipped()` / `reopen()`.
+- **`App\Services\Onboarding\CompanyOnboardingChecklist`** — checklist service: `start()`, `sync()` (auto-detection), `tasks()`, `progress()`, `isResolved()`, `hasStarted()`, `complete()`, `skip()`, `reopen()`. Marks `companies.onboarding_completed` only when every task is completed or skipped. Auto-detection completes tasks from normal UI data (company profile, departments/locations, invitations/employees, policies) and tolerates missing tables.
+- **`App\Http\Livewire\CompanyOnboardingChecklist`** + `resources/views/livewire/company-onboarding-checklist.blade.php` — dashboard widget (progress bar, per-task CTAs, Mark done / Skip / Resume / Undo). Restricted to `company_admin`, hidden on the shared demo subdomain, hidden once resolved.
+- **Admin dashboard** — widget rendered above the dashboard in `resources/views/vendor/qf-core/admin/admin/dashboard.blade.php`.
+- **Gate integration** — `EnsureCompanyOnboarded` considers the checklist: resolved → marks company onboarded; started → lets the admin navigate freely; not yet started → redirects to `admin.dashboard` (checklist visible) instead of the blocking wizard. Dashboard + `/getting-started` are never blocked.
+- **Fortify landing** — new tenant admins land on `/admin/dashboard` with the checklist; `adminLanding` marks the company onboarded if the checklist is already resolved.
+- **Wizard integration** — `OnboardingWizard` records checklist tasks (`saveProfile` → `company_profile`, `saveStructure`/`skipStructure` → `structure`, `sendInvites`/`skipInvites` → `people`) and no longer marks the company onboarded early — remaining tasks stay on the dashboard checklist.
+- **Tests** — `tests/Unit/CompanyOnboardingChecklistTest.php` (new); `ClientOnboardingTest` updated for the new gate/Fortify behavior.
+
+### 4.2 Verification
+- Migration applied locally (`2026_12_27_000001_create_company_onboarding_tasks_table`).
+- Service exercised transactionally (start → complete/skip → resolved → company onboarded → reopen).
+- Suites: **OK (130 tests, 234 assertions)** (tenant/demo) + **OK (29 tests, 137 assertions)** (onboarding).
+
+### 4.3 Known follow-ups
+- Instrument onboarding events (started / step completed / skipped / finished).
+- Optional email nudges for unfinished checklists.
+- Level-2 per-company checklist when an admin adds a company.
+- Sample-data / empty-state CTAs for new tenants.
+
+---
+
 ## Session 3 — Windows Migration + Client Onboarding (2026-12-26)
 
 > **The dev environment moved from macOS to Windows 11.** All paths are now

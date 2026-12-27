@@ -5,6 +5,7 @@ namespace App\Http\Livewire;
 use App\Modules\Hr\Models\Company;
 use App\Modules\Hr\Models\Department;
 use App\Modules\Hr\Models\Location;
+use App\Services\Onboarding\CompanyOnboardingChecklist;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Livewire\Component;
@@ -58,6 +59,11 @@ class OnboardingWizard extends Component
             return;
         }
 
+        // Opening the guided wizard counts as starting the checklist so the
+        // admin can move around freely while the dashboard widget tracks
+        // progress until every task is resolved.
+        $this->checklist()?->start();
+
         $company = $this->company();
 
         if ($company) {
@@ -90,16 +96,38 @@ class OnboardingWizard extends Component
     }
 
     /**
-     * Mark the tenant's onboarding complete as soon as the client finishes
-     * the wizard — not only when they click the final button. This prevents
-     * the company being left in a "needs onboarding" state if the client
-     * closes the browser on the success screen.
+     * The checklist service for the current tenant admin (central DB).
+     */
+    protected function checklist(): ?CompanyOnboardingChecklist
+    {
+        return CompanyOnboardingChecklist::forUser(Auth::user());
+    }
+
+    /**
+     * Mark the tenant's onboarding complete when the checklist itself is
+     * resolved (every task completed or skipped) — not merely when the guided
+     * wizard's invite step finishes. Tasks the wizard does not cover (e.g.
+     * policies, first win) remain on the dashboard checklist until handled.
      */
     protected function markOnboarded(): void
     {
         $company = $this->company();
 
-        if ($company && $company->needsOnboarding()) {
+        if (! $company || ! $company->needsOnboarding()) {
+            return;
+        }
+
+        $checklist = CompanyOnboardingChecklist::forCompany($company);
+
+        if (! $checklist) {
+            $company->markOnboardingComplete();
+
+            return;
+        }
+
+        $checklist->sync();
+
+        if ($checklist->isResolved()) {
             $company->markOnboardingComplete();
         }
     }
@@ -129,6 +157,8 @@ class OnboardingWizard extends Component
                 'timezone' => $this->companyTimezone,
             ])->save();
         }
+
+        $this->checklist()?->complete('company_profile');
 
         $this->step = 2;
     }
@@ -197,11 +227,15 @@ class OnboardingWizard extends Component
             );
         }
 
+        $this->checklist()?->complete('structure');
+
         $this->step = 3;
     }
 
     public function skipStructure(): void
     {
+        $this->checklist()?->skip('structure');
+
         $this->step = 3;
     }
 
@@ -254,8 +288,10 @@ class OnboardingWizard extends Component
             }
         }
 
-        // Mark onboarding complete now — the client has finished the wizard.
-        // (The final "Go to Dashboard" button is just a redirect.)
+        $this->checklist()?->complete('people');
+
+        // Resolve the company only if every checklist task is done (policies
+        // and the first win still live on the dashboard checklist).
         $this->markOnboarded();
 
         $this->step = 4;
@@ -263,6 +299,8 @@ class OnboardingWizard extends Component
 
     public function skipInvites(): void
     {
+        $this->checklist()?->skip('people');
+
         $this->markOnboarded();
 
         $this->step = 4;
