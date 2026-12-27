@@ -217,9 +217,14 @@ class CompanyOnboardingChecklistTest extends TestCase
     #[Test]
     public function checklist_widget_is_rendered_on_admin_dashboard()
     {
-        $content = file_get_contents(
-            $this->basePath() . '/resources/views/vendor/qf-core/admin/admin/dashboard.blade.php'
-        );
+        // Published qf-core views resolve from resources/views/vendor/qf-core
+        // as the namespace root, so the admin.dashboard override lives at
+        // admin/dashboard.blade.php (not admin/admin/dashboard.blade.php).
+        $path = $this->basePath() . '/resources/views/vendor/qf-core/admin/dashboard.blade.php';
+
+        $this->assertFileExists($path);
+
+        $content = file_get_contents($path);
 
         $this->assertStringContainsString('<livewire:company-onboarding-checklist', $content);
         $this->assertStringContainsString('config-key="admin.dashboards.dashboard"', $content);

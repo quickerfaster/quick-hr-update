@@ -181,7 +181,7 @@ can be exercised transactionally against the live local DB.
 | `app/Services/Onboarding/CompanyOnboardingChecklist.php` | Checklist logic |
 | `app/Http/Livewire/CompanyOnboardingChecklist.php` | Dashboard widget |
 | `resources/views/livewire/company-onboarding-checklist.blade.php` | Widget markup |
-| `resources/views/vendor/qf-core/admin/admin/dashboard.blade.php` | Widget placement |
+| `resources/views/vendor/qf-core/admin/dashboard.blade.php` | Widget placement (published `qf-core::admin.dashboard` override) |
 | `app/Http/Middleware/EnsureCompanyOnboarded.php` | Gate |
 | `app/Providers/FortifyServiceProvider.php` | Login landing |
 | `app/Http/Livewire/OnboardingWizard.php` | Guided wizard task sync |
