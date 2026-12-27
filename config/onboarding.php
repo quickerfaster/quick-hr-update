@@ -25,7 +25,7 @@ return [
     |   skippable    Whether the admin can defer the task ("Skip for now").
     |   detect       Auto-detection strategy used by
     |                App\Services\Onboarding\CompanyOnboardingChecklist:
-    |                  company_profile — company has profile details filled in
+    |                  company_profile — company has a physical address set
     |                  structure       — a department or location exists
     |                  people          — an invitation or employee exists
     |                  policies        — a company policy exists

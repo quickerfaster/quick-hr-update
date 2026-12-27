@@ -338,13 +338,9 @@ class CompanyOnboardingChecklist
 
     protected function detectCompanyProfile(): bool
     {
-        foreach (['address', 'email', 'phone', 'website'] as $attribute) {
-            if (! empty($this->company->{$attribute})) {
-                return true;
-            }
-        }
-
-        return false;
+        // Provisioning already stores the signup email/phone, so only a
+        // physical address counts as "the admin completed the profile".
+        return trim((string) ($this->company->address ?? '')) !== '';
     }
 
     protected function detectStructure(): bool

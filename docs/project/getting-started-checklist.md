@@ -90,7 +90,8 @@ is the authoritative onboarding flag on the central company registry.
 
 Auto-detection completes tasks from data set up through the normal UI:
 
-- `company_profile` — company has an address, email, phone or website.
+- `company_profile` — company has a physical address set (signup email/phone
+  alone do not count).
 - `structure` — a department or location exists for the company (tenant DB).
 - `people` — an invitation or employee exists for the company (tenant DB).
 - `policies` — a company policy exists (tenant DB).
