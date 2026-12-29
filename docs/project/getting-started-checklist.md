@@ -179,7 +179,7 @@ Structure-based tests matching the repo style (no Laravel boot). The service
 can be exercised transactionally against the live local DB.
 
 Current suites: **OK (130 tests, 234 assertions)** (tenant/demo) +
-**OK (32 tests, 153 assertions)** (onboarding + policy form).
+**OK (46 tests, 215 assertions)** (onboarding, policy form, cPanel naming, tenant-host redirect).
 
 ---
 

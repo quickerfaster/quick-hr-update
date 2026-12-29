@@ -17,7 +17,7 @@
 | 0.3 | Clear caches | `php artisan optimize:clear` | |
 | 0.4 | Start queue worker | `php artisan queue:work` (restart after any code change: `php artisan queue:restart`) | |
 | 0.5 | Run unit tests | `php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php tests/Unit/DemoEnvironmentTest.php --no-configuration --bootstrap vendor/autoload.php` → expect **OK (130 tests, 234 assertions)** | |
-| 0.5b | Run onboarding tests | `php vendor/bin/phpunit tests/Unit/CompanyOnboardingChecklistTest.php tests/Unit/ClientOnboardingTest.php tests/Unit/CompanyPolicyFormTest.php --no-configuration --bootstrap vendor/autoload.php` → expect **OK (32 tests, 153 assertions)** | |
+| 0.5b | Run onboarding + deployment tests | `php vendor/bin/phpunit tests/Unit/CompanyOnboardingChecklistTest.php tests/Unit/ClientOnboardingTest.php tests/Unit/CompanyPolicyFormTest.php tests/Unit/CpanelDatabasePrefixTest.php tests/Unit/TenantHostRedirectTest.php --no-configuration --bootstrap vendor/autoload.php` → expect **OK (46 tests, 215 assertions)** | |
 | 0.6 | Verify tenant DBs exist | `mysql -u root -pHonestee -e "SHOW DATABASES;"` → `client_001` … `client_010` | |
 | 0.7 | Verify pool is seeded | `mysql -u root -pHonestee -e "SELECT COUNT(*) FROM honestee.database_pool WHERE status='available';"` → ≥ 1 | |
 | 0.8 | **Subdomain routing setup** | Add to `/etc/hosts`: `127.0.0.1 demo.widelyhr.test` and `127.0.0.1 acme.widelyhr.test` (localhost/IP is always treated as central, so tenant routing MUST be tested via a hostname) | |
@@ -147,11 +147,29 @@
 
 ---
 
+## Step 8 — Session 5: cPanel Deployment Readiness (DB naming + tenant hosts)
+
+> Reference: `docs/project/cpanel-deployment-readiness.md`.
+
+| # | Action | Expected Result | ✅ |
+|---|--------|-----------------|-----|
+| 8.1 | Set `TENANCY_DATABASE_PREFIX=widelyh_` in `.env`, clear config, visit `/system/database-pool` | Suggested SQL names are `widelyh_client_001…`; placeholder shows them | |
+| 8.2 | Add a hyphenated name via Add to Pool (e.g. `widelyh_db-001`) | Accepted; appears in the pool | |
+| 8.3 | Visit `http://test-company-1.widelyhr.test:8000/` as a guest | **302 → `/login`** (no landing page) | |
+| 8.4 | Log in, then visit `http://test-company-1.widelyhr.test:8000/` as company_admin | **302 → `/admin/dashboard`** | |
+| 8.5 | Visit `http://test-company-1.widelyhr.test:8000/signup` or `/demo` as a guest | **302 → central domain** (`http://widelyhr.test:8000/signup` / `/demo` when `TENANCY_APP_DOMAIN=widelyhr.test`) | |
+| 8.6 | Visit `http://foo.widelyhr.test:8000/` | **404** (unknown subdomain under the app domain) | |
+| 8.7 | Visit `http://localhost:8000/` (or `http://hr-consuming-app.test:8000/`) | Landing page renders normally (central/dev host unaffected) | |
+| 8.8 | Visit `http://demo.hr-consuming-app.test:8000/` as a guest; then log in | `/` → `/login`; demo login → `/admin/dashboard`, no checklist | |
+| 8.9 | On a tenant subdomain, visit `/login` and sign in | Works normally (redirect middleware only intercepts `/`, `/signup`, `/demo`) | |
+
+---
+
 ## Sign-Off Criteria
 
 Move to cPanel staging only when:
-- [ ] All unit tests pass (**130 tests, 234 assertions** tenant/demo + **32 tests, 153 assertions** onboarding/policy)
-- [ ] Steps 1-7 above all pass locally
+- [ ] All unit tests pass (**130 tests / 234 assertions** tenant/demo + **46 tests / 215 assertions** onboarding/policy/deployment)
+- [ ] Steps 1-8 above all pass locally
 - [ ] `main` branch untouched (still `71bb1f6`)
 - [ ] All work committed and pushed to `feature/multitenancy`
 - [ ] `php artisan queue:restart` run after the final pull (workers hold old code)

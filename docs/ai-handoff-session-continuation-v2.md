@@ -4,6 +4,55 @@
 
 ---
 
+## Session 5 — cPanel Deployment Readiness (2026-12-29)
+
+> **DB naming for cPanel prefixed DBs + tenant subdomain homepage redirects.**
+> `.cpanel.yml` and other deploy-config changes were intentionally deferred.
+
+### 5.1 cPanel database-name prefix
+- **Design:** store the FULL physical database name everywhere (`database_pool.database_name`, `companies.database_name`, `TENANCY_DEMO_DATABASE`, `DB_DATABASE`) — no runtime prefixing. Tenant switching/provisioning/user-sync/demo/queue trait all pass the stored name verbatim and work as-is.
+- **`config/tenancy.php`** — new `database_prefix` (env `TENANCY_DATABASE_PREFIX=widelyh_`), used **only** for pool suggestions; trailing `_` auto-added.
+- **`DatabasePool`** — `databasePrefix()` + `suggestNextNames()` prefixes candidates (`widelyh_client_001`) and compares full physical names against the pool.
+- **`DatabasePoolController`** — pool validation now accepts hyphens + enforces 64-char limit: regex `/^[a-zA-Z0-9_-]+$/` (previously rejected `widelyh_db-001`).
+- **`database-pool.blade.php`** — dynamic placeholder from suggestions; cPanel note mentions prefix and hyphens.
+- **`ResetDemoDatabase`** — `ensureDatabaseExists()` logs and continues when cPanel lacks `CREATE DATABASE` privilege.
+- **`DatabasePoolSeeder`** — prefix-aware seeded names.
+
+### 5.2 Tenant subdomain homepage redirect
+- **`App\Support\TenantHost`** — shared host classifier: `isCentral()`, `subdomain()`, `isDemo()`, `isUnderAppDomain()`, `centralUrl()`. Central = localhost/IPs, app domain (⇒ `www.` variant), `TENANCY_CENTRAL_DOMAINS`, `APP_URL` host.
+- **`App\Support\UserHome`** — role → landing path (mirrors Fortify LoginResponse).
+- **`App\Http\Middleware\RedirectTenantHome`** (web group, after `EnsureCompanyOnboarded`): on tenant/demo hosts, full-page `GET /` → `302 /login` (guest) or role home (auth); `GET /signup`, `/demo` → central-domain equivalent (guest) or role home; skips Livewire/AJAX; central hosts pass through.
+- **`ResolveTenant`** — tags `tenancy.host_type` = `tenant`/`demo`; `abort(404)` for unknown subdomains under `TENANCY_APP_DOMAIN`; delegates `isCentralDomain`/`extractSubdomain` to `TenantHost`.
+- **Gate / Fortify / checklist widget** — use `TenantHost::isDemo()` instead of duplicate host parsing.
+
+### 5.3 Verification
+- Runtime probe confirmed: host classification, `widelyh_client_001` suggestions, tenant `/` → login/role home, marketing redirect to central domain, unknown subdomain 404, `ResolveTenant` DB switches/tagging.
+- Suites: **OK (130 tests, 234 assertions)** (tenant/demo) + **OK (46 tests, 215 assertions)** (onboarding, policy form, cPanel naming, tenant-host redirect).
+- Docs: `docs/project/cpanel-deployment-readiness.md`; staging checklist Step 14; local checklist Step 8.
+
+### 5.4 cPanel env values
+```dotenv
+DB_DATABASE=widelyh_honestee
+DB_USERNAME=widelyh_dbuser
+TENANCY_APP_DOMAIN=widelyhr.com
+TENANCY_CENTRAL_DOMAINS="widelyhr.com,www.widelyhr.com"
+TENANCY_DEMO_SUBDOMAIN=demo
+TENANCY_DEMO_DATABASE=widelyh_client_demo
+TENANCY_DATABASE_PREFIX=widelyh_
+```
+
+### 5.5 Intentionally deferred (next session — deployment config/hardening)
+1. `.cpanel.yml` — branch (currently pulls `main`), add `php scripts/clear-tenant-model-config-cache.php` + `php artisan queue:restart` after `migrate --force`.
+2. Remove/gate public debug routes `/clear-cache` and `/debug/attendance-pipeline` in `routes/web.php`.
+3. Review `db:seed --force` behaviour (default accounts in `UserSeeder`, auto-discovered demo/test module seeders).
+4. Passkeys on tenant subdomains (`relying_party_id` = APP_URL host) — disable or configure per host.
+5. `worker.sh` `PROJECT_DIR` (currently staging path) + wildcard DNS/SSL for tenant subdomains.
+
+### 5.6 Commits (Session 5 — consuming app `feature/multitenancy`)
+- `b560e47` — feat(deploy): cPanel-ready DB naming and tenant-host homepage redirect.
+
+---
+
 ## Session 4 — Persistent "Getting Started" Checklist (2026-12-27)
 
 > **Persistent, resumable client onboarding checklist with progress.** The

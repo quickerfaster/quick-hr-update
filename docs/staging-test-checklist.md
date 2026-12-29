@@ -26,6 +26,19 @@
   (or visit `/clear-cache` on each tenant subdomain).
 - Then `php artisan queue:restart` (workers hold old code).
 
+**Session 5 (cPanel DB naming) env values:**
+```dotenv
+DB_DATABASE=widelyh_honestee
+DB_USERNAME=widelyh_dbuser
+TENANCY_APP_DOMAIN=widelyhr.com
+TENANCY_CENTRAL_DOMAINS="widelyhr.com,www.widelyhr.com"
+TENANCY_DEMO_DATABASE=widelyh_client_demo
+TENANCY_DATABASE_PREFIX=widelyh_
+```
+- Database names are stored/used **fully prefixed** (no runtime prefixing). `TENANCY_DATABASE_PREFIX` only drives pool name suggestions.
+- Register the full cPanel database names (e.g. `widelyh_client_001` or `widelyh_db-001`) via `/system/database-pool`; hyphens are accepted.
+- See `docs/project/cpanel-deployment-readiness.md`.
+
 **Verify:**
 ```bash
 # If you can access the server via cPanel file manager or a PHP script:
@@ -216,12 +229,12 @@ echo "<pre>";
 chdir(dirname(__DIR__));
 $output = shell_exec('php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php tests/Unit/DemoEnvironmentTest.php --no-configuration --bootstrap vendor/autoload.php 2>&1');
 echo $output;
-$output2 = shell_exec('php vendor/bin/phpunit tests/Unit/CompanyOnboardingChecklistTest.php tests/Unit/ClientOnboardingTest.php tests/Unit/CompanyPolicyFormTest.php --no-configuration --bootstrap vendor/autoload.php 2>&1');
+$output2 = shell_exec('php vendor/bin/phpunit tests/Unit/CompanyOnboardingChecklistTest.php tests/Unit/ClientOnboardingTest.php tests/Unit/CompanyPolicyFormTest.php tests/Unit/CpanelDatabasePrefixTest.php tests/Unit/TenantHostRedirectTest.php --no-configuration --bootstrap vendor/autoload.php 2>&1');
 echo $output2;
 echo "</pre>";
 ```
 
-**Expected:** **130 tests / 234 assertions** (tenant/demo) + **32 tests / 153 assertions** (onboarding/policy).
+**Expected:** **130 tests / 234 assertions** (tenant/demo) + **46 tests / 215 assertions** (onboarding/policy/deployment).
 
 **⚠️ DELETE this file after use — never leave test runners in public/**
 
@@ -257,6 +270,26 @@ echo "</pre>";
 
 ---
 
+## Step 14 — Session 5: cPanel DB Naming & Tenant Host Redirects
+
+> Reference: `docs/project/cpanel-deployment-readiness.md`.
+
+| # | Action | Expected Result | ✅ |
+|---|--------|-----------------|-----|
+| 14.1 | Visit `/system/database-pool` (super_admin) | Suggested `CREATE DATABASE` SQL uses the configured prefix (e.g. `widelyh_client_001`); placeholder matches | |
+| 14.2 | Create a DB in cPanel named e.g. `widelyh_db-001`, then add it via **Add to Pool** | Accepted (hyphens allowed); row appears in the pool; invalid/too-long names are skipped | |
+| 14.3 | Approve a signup so provisioning uses a prefixed DB | Migrations run in the prefixed physical DB; admin user replicated; company `database_name` = exact physical name | |
+| 14.4 | Log in on the new tenant subdomain | Login works; `companies`, sessions and cache are in the prefixed tenant DB; checklist appears | |
+| 14.5 | Visit `https://<tenant>.widelyhr.com/` as a guest | **302 → `/login`** (no marketing landing page) | |
+| 14.6 | Visit `https://<tenant>.widelyhr.com/` as an authenticated admin / employee | **302 → `/admin/dashboard`** (admin) / **`/hr/my-portal`** (employee) | |
+| 14.7 | Visit `https://<tenant>.widelyhr.com/signup` or `/demo` as a guest | **302 → `https://widelyhr.com/signup`** (or `/demo`) | |
+| 14.8 | Visit `https://unknown-subdomain.widelyhr.com/` | **404** (unknown subdomain under the app domain) | |
+| 14.9 | Visit `https://widelyhr.com/` and `https://www.widelyhr.com/` | Marketing landing page renders normally | |
+| 14.10 | Visit `https://demo.widelyhr.com/` as a guest; then log in | `/` → `/login`; demo login lands on the admin dashboard with no checklist | |
+| 14.11 | Run `php artisan demo:reset --sync` (or web reset) with the prefixed demo DB | Completes even if the cPanel user lacks `CREATE DATABASE` privilege (warning logged only) | |
+
+---
+
 ## Summary
 
 | Step | What | Critical? |
@@ -275,5 +308,6 @@ echo "</pre>";
 | 11 | Test suite | ✅ |
 | 12 | Verify caches | |
 | 13 | Getting Started checklist | ✅ |
+| 14 | cPanel DB naming & tenant host redirects | ✅ |
 
 **If any critical step fails, do NOT merge to main.** Report the failure with the exact URL, action taken, and expected vs actual result.
