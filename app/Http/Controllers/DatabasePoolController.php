@@ -13,7 +13,8 @@ use Illuminate\Http\Request;
  * databases. Instead:
  *
  *   1. The page generates CREATE DATABASE SQL for the admin to run in
- *      phpMyAdmin (suggested next names: client_011, client_012, ...).
+ *      phpMyAdmin (suggested next names: client_011, client_012, ...,
+ *      optionally prefixed via TENANCY_DATABASE_PREFIX).
  *   2. The "Add to Pool" form registers databases the admin has ALREADY
  *      created in cPanel — it only inserts rows into database_pool.
  */
@@ -53,8 +54,10 @@ class DatabasePoolController
      * Register pre-created databases into the pool.
      *
      * Accepts one database name per line. Names are validated against
-     * /^[a-zA-Z0-9_]+$/ and duplicates are skipped. Physical databases
-     * must already exist (created by the admin in cPanel/phpMyAdmin).
+     * /^[a-zA-Z0-9_-]+$/ (cPanel account prefixes may contain hyphens, e.g.
+     * widelyh_db-001) and must be <= 64 chars. Duplicates are skipped.
+     * Physical databases must already exist (created by the admin in
+     * cPanel/phpMyAdmin).
      */
     public function add(Request $request)
     {
@@ -75,7 +78,7 @@ class DatabasePoolController
         $skipped = [];
 
         foreach ($names as $name) {
-            if (!preg_match('/^[a-zA-Z0-9_]+$/', $name)) {
+            if (!preg_match('/^[a-zA-Z0-9_-]+$/', $name) || strlen($name) > 64) {
                 $skipped[] = $name . ' (invalid name)';
                 continue;
             }

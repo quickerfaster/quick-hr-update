@@ -90,17 +90,9 @@ class EnsureCompanyOnboarded
      */
     protected function isSharedDemo(Request $request): bool
     {
-        $demo = config('tenancy.demo_subdomain');
-
-        if (! $demo) {
-            return false;
-        }
-
         // Match the first host label so this works for any base domain
         // (e.g. demo.widelyhr.test AND demo.hr-consuming-app.test).
-        $label = explode('.', $request->getHost())[0] ?? null;
-
-        return $label === $demo;
+        return \App\Support\TenantHost::isDemo($request->getHost());
     }
 
     /**

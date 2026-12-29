@@ -124,14 +124,6 @@ class CompanyOnboardingChecklist extends Component
      */
     protected function isSharedDemo(): bool
     {
-        $demo = config('tenancy.demo_subdomain');
-
-        if (! $demo) {
-            return false;
-        }
-
-        $label = explode('.', request()->getHost())[0] ?? null;
-
-        return $label === $demo;
+        return \App\Support\TenantHost::isDemo(request()->getHost());
     }
 }

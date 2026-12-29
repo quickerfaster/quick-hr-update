@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\TenantHost;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
@@ -52,6 +53,8 @@ class ResolveTenant
         // The demo database is a permanent fixture and is NOT in the
         // database_pool table.
         if ($subdomain === config('tenancy.demo_subdomain')) {
+            $request->attributes->set('tenancy.host_type', 'demo');
+
             $this->switchDatabase(config('tenancy.demo_database'), $subdomain);
             return $next($request);
         }
@@ -62,8 +65,20 @@ class ResolveTenant
         $company = $this->findCompanyBySubdomain($subdomain);
 
         if (!$company) {
+            // An unknown subdomain under the configured app domain must not
+            // serve the central landing page / app.
+            if (TenantHost::isUnderAppDomain($host)) {
+                abort(404);
+            }
+
+            // Non-app-domain hostnames (e.g. local dev hr-consuming-app.test)
+            // are treated as central — let them fall through to the main DB.
             return $next($request);
         }
+
+        // Tag the request so RedirectTenantHome can keep the marketing site
+        // on the central domain.
+        $request->attributes->set('tenancy.host_type', 'tenant');
 
         // Level 1: Switch database if this company has a dedicated database.
         // This is the ONLY responsibility of ResolveTenant — database routing.
@@ -91,18 +106,7 @@ class ResolveTenant
      */
     protected function isCentralDomain(string $host): bool
     {
-        // Always treat localhost and IP addresses as central
-        if ($host === 'localhost' || $host === '127.0.0.1' || filter_var($host, FILTER_VALIDATE_IP)) {
-            return true;
-        }
-
-        // Build the central domain list from config + app.url
-        $centralDomains = array_merge(
-            config('tenancy.central_domains', []),
-            [parse_url(config('app.url'), PHP_URL_HOST)],
-        );
-
-        return in_array($host, array_filter($centralDomains));
+        return TenantHost::isCentral($host);
     }
 
     /**
@@ -115,14 +119,7 @@ class ResolveTenant
      */
     protected function extractSubdomain(string $host): ?string
     {
-        $parts = explode('.', $host);
-
-        // Single-part host (e.g., "localhost") — no subdomain
-        if (count($parts) < 2) {
-            return null;
-        }
-
-        return $parts[0];
+        return TenantHost::subdomain($host);
     }
 
     /**

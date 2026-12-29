@@ -114,4 +114,23 @@ return [
     */
     'app_domain' => env('TENANCY_APP_DOMAIN', 'widelyhr.com'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tenant Database Name Prefix (cPanel)
+    |--------------------------------------------------------------------------
+    |
+    | cPanel shared hosting forces an account prefix on every database name
+    | (e.g. widelyh_db-001). The app stores and switches using the FULL
+    | physical database name everywhere (database_pool.database_name,
+    | companies.database_name, TENANCY_DEMO_DATABASE, DB_DATABASE) — no
+    | runtime prefixing is applied.
+    |
+    | This value is ONLY used when suggesting the next pool database names
+    | (e.g. "widelyh_" + "client_001" = "widelyh_client_001"). A trailing "_"
+    | is added automatically when the prefix does not already end in "_" or
+    | "-".
+    |
+    */
+    'database_prefix' => env('TENANCY_DATABASE_PREFIX', ''),
+
 ];

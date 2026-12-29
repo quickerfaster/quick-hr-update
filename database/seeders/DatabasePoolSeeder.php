@@ -15,23 +15,21 @@ use Illuminate\Support\Facades\DB;
  *
  * Then seed:
  *   php artisan db:seed --class=DatabasePoolSeeder
+ *
+ * When TENANCY_DATABASE_PREFIX is configured (e.g. widelyh_), the seeded
+ * names carry that prefix (widelyh_client_001, ...). Prefer the
+ * /system/database-pool "Add to Pool" form on cPanel.
  */
 class DatabasePoolSeeder extends Seeder
 {
     public function run(): void
     {
-        $databases = [
-            'client_001',
-            'client_002',
-            'client_003',
-            'client_004',
-            'client_005',
-            'client_006',
-            'client_007',
-            'client_008',
-            'client_009',
-            'client_010',
-        ];
+        $prefix = \App\Models\DatabasePool::databasePrefix();
+
+        $databases = [];
+        for ($i = 1; $i <= 10; $i++) {
+            $databases[] = $prefix . 'client_' . str_pad((string) $i, 3, '0', STR_PAD_LEFT);
+        }
 
         foreach ($databases as $db) {
             DB::table('database_pool')->insertOrIgnore([

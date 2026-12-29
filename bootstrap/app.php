@@ -32,6 +32,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // First-login onboarding gate: redirects a new tenant admin to the
             // client onboarding flow until their company setup is complete.
             \App\Http\Middleware\EnsureCompanyOnboarded::class,
+            // Tenant subdomains must not serve the central marketing site:
+            // GET / → /login (guest) or role home (authenticated).
+            \App\Http\Middleware\RedirectTenantHome::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

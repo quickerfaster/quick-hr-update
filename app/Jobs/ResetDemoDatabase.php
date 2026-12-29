@@ -58,12 +58,23 @@ class ResetDemoDatabase implements ShouldQueue
 
     /**
      * Create the demo database if it does not exist.
+     *
+     * On cPanel the MySQL user usually lacks the CREATE DATABASE privilege,
+     * so a failure here is logged and ignored — the admin creates the demo
+     * database once in cPanel and the reset continues against it.
      */
     protected function ensureDatabaseExists(string $database): void
     {
-        DB::statement(
-            "CREATE DATABASE IF NOT EXISTS `{$database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-        );
+        try {
+            DB::statement(
+                "CREATE DATABASE IF NOT EXISTS `{$database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Could not ensure demo database exists (continuing — it may already exist)', [
+                'database' => $database,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

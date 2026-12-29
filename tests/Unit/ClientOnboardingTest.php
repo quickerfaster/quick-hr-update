@@ -70,7 +70,8 @@ class ClientOnboardingTest extends TestCase
             $this->basePath() . '/app/Http/Middleware/EnsureCompanyOnboarded.php'
         );
         $this->assertStringContainsString("hasRole('company_admin')", $content);
-        $this->assertStringContainsString("config('tenancy.demo_subdomain')", $content);
+        // Shared demo detection goes through the TenantHost helper.
+        $this->assertStringContainsString('TenantHost::isDemo', $content);
         // Resolves the company from the central registry.
         $this->assertStringContainsString("Company::on('central')", $content);
         // The gate now lands admins on the dashboard (checklist visible) and

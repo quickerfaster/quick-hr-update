@@ -192,7 +192,8 @@ class CompanyOnboardingChecklistTest extends TestCase
         );
 
         $this->assertStringContainsString("hasRole('company_admin')", $content);
-        $this->assertStringContainsString("config('tenancy.demo_subdomain')", $content);
+        // Shared demo detection goes through the TenantHost helper.
+        $this->assertStringContainsString('TenantHost::isDemo', $content);
         $this->assertStringContainsString('CompanyOnboardingChecklist', $content);
         $this->assertStringContainsString('function complete', $content);
         $this->assertStringContainsString('function skip', $content);

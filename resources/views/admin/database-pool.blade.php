@@ -127,15 +127,16 @@
                         <div class="alert alert-info small">
                             <i class="fas fa-info-circle me-1"></i>
                             <strong>cPanel note:</strong> this form does NOT create physical databases.
-                            Create them first in cPanel / phpMyAdmin, then register their names here
-                            (one per line).
+                            Create them first in cPanel / phpMyAdmin, then register their full names here
+                            (one per line) — include the cPanel account prefix and hyphens if present
+                            (e.g. <code>widelyh_db-001</code>).
                         </div>
                         <form method="POST" action="/system/database-pool/add">
                             @csrf
                             <div class="mb-3">
                                 <label class="form-label">Database names (one per line)</label>
                                 <textarea name="database_names" rows="5" class="form-control font-monospace"
-                                    placeholder="client_011&#10;client_012&#10;client_013"
+                                    placeholder="{{ $suggestedNames[0] ?? 'client_011' }}&#10;{{ $suggestedNames[1] ?? 'client_012' }}&#10;{{ $suggestedNames[2] ?? 'client_013' }}"
                                     required></textarea>
                             </div>
                             <button type="submit" class="btn btn-primary">
