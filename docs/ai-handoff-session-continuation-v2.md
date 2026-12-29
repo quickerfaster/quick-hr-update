@@ -26,9 +26,13 @@
 ### 4.2 Verification
 - Migration applied locally (`2026_12_27_000001_create_company_onboarding_tasks_table`).
 - Service exercised transactionally (start → complete/skip → resolved → company onboarded → reopen).
-- Suites: **OK (130 tests, 234 assertions)** (tenant/demo) + **OK (29 tests, 137 assertions)** (onboarding).
+- Suites: **OK (130 tests, 234 assertions)** (tenant/demo) + onboarding suites pass.
 
-### 4.3 Known follow-ups
+### 4.3 Fixes found during physical testing
+- **Dashboard view override path** — published qf-core views resolve from `resources/views/vendor/qf-core` as the namespace root, so the checklist override was added at `resources/views/vendor/qf-core/admin/dashboard.blade.php`. The pre-existing `vendor/qf-core/admin/admin/dashboard.blade.php` copy is one level too deep and is ignored by the view finder.
+- **Company Policy create failed in "All Companies" mode** — `company_admin` defaults to session `current_company_id = 0`, so `DataTableForm` skips auto-injecting `company_id`, and `company_policies.company_id` is NOT NULL. `app/Modules/Policies/Data/company_policy.php` was missing the `company_id` fieldDefinition + fieldGroup that every other module has; added both (Company selector) and a `CompanyPolicy::booted()` creating fallback to the authenticated user's company / session company. Test: `tests/Unit/CompanyPolicyFormTest.php`.
+
+### 4.4 Known follow-ups
 - Instrument onboarding events (started / step completed / skipped / finished).
 - Optional email nudges for unfinished checklists.
 - Level-2 per-company checklist when an admin adds a company.

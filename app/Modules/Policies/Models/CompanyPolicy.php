@@ -54,6 +54,38 @@ class CompanyPolicy extends Model implements Documentable
         'requires_acknowledgment' => false,
     ];
 
+    /**
+     * Safety net: company_policies.company_id is NOT NULL, so when a policy is
+     * created from a context that did not supply company_id (e.g. a form in
+     * "All Companies" mode where no company was chosen, or a direct model
+     * create), fall back to the authenticated user's company and then the
+     * session's current company.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (CompanyPolicy $policy) {
+            if (empty($policy->company_id)) {
+                $policy->company_id = static::resolveDefaultCompanyId();
+            }
+        });
+    }
+
+    protected static function resolveDefaultCompanyId(): ?int
+    {
+        $user = auth()->user();
+
+        if ($user && ! empty($user->company_id)) {
+            return (int) $user->company_id;
+        }
+
+        $sessionCompanyId = (int) session(
+            config('ui-library.tenancy.session_key', 'current_company_id'),
+            0
+        );
+
+        return $sessionCompanyId > 0 ? $sessionCompanyId : null;
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Documentable Contract
