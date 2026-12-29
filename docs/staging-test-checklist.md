@@ -1,9 +1,9 @@
 # Staging Physical Test Checklist
 
-> **Date:** 2026-12-19
+> **Date:** 2026-12-19 (updated 2026-12-29 — Session 4 onboarding checklist)
 > **Branch:** `feature/multitenancy`
 > **Environment:** Staging server (no CLI access)
-> **Time estimate:** 45-60 minutes
+> **Time estimate:** 45-60 minutes (+20 minutes for Step 13)
 
 ---
 
@@ -17,12 +17,22 @@
 - `php artisan migrate --force` ← This runs the auto-seed migration that creates all platform roles and permissions
 - `php artisan optimize:clear`
 
+**Session 4 deploy note (important):**
+- `php artisan migrate --force` creates `company_onboarding_tasks` in the central DB.
+- `optimize:clear` in CLI only clears the **central** cache. Because `CACHE_STORE=database`, tenant subdomains cache `Data/*.php` model configs in their own tenant DB (`client_XXX.cache`). After deploying Session 4, clear the tenant caches so the updated `policies.company_policy` config (Company selector) takes effect:
+  ```bash
+  php scripts/clear-tenant-model-config-cache.php
+  ```
+  (or visit `/clear-cache` on each tenant subdomain).
+- Then `php artisan queue:restart` (workers hold old code).
+
 **Verify:**
 ```bash
 # If you can access the server via cPanel file manager or a PHP script:
 # Check that these tables exist:
 # - impersonation_sessions
 # - refunds
+# - company_onboarding_tasks
 # - signup_requests (should have 'source' + 'employee_count' columns)
 ```
 
@@ -204,12 +214,14 @@ If you can access the server via cPanel's "Terminal" feature or can create a PHP
 // test-runner.php — place in public/ directory, visit once, then DELETE
 echo "<pre>";
 chdir(dirname(__DIR__));
-$output = shell_exec('php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php --no-configuration --bootstrap vendor/autoload.php 2>&1');
+$output = shell_exec('php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php tests/Unit/DemoEnvironmentTest.php --no-configuration --bootstrap vendor/autoload.php 2>&1');
 echo $output;
+$output2 = shell_exec('php vendor/bin/phpunit tests/Unit/CompanyOnboardingChecklistTest.php tests/Unit/ClientOnboardingTest.php tests/Unit/CompanyPolicyFormTest.php --no-configuration --bootstrap vendor/autoload.php 2>&1');
+echo $output2;
 echo "</pre>";
 ```
 
-**Expected:** All 91 tests pass, 128 assertions.
+**Expected:** **130 tests / 234 assertions** (tenant/demo) + **32 tests / 153 assertions** (onboarding/policy).
 
 **⚠️ DELETE this file after use — never leave test runners in public/**
 
@@ -222,6 +234,26 @@ echo "</pre>";
 | 12.1 | Visit any page | No "Class not found" or "View not found" errors | |
 | 12.2 | Check that the `source` badge shows on `/system/signup-requests` | Demo = blue "Demo" badge, Trial = blue "Trial" badge | |
 | 12.3 | Check that `admin` role is gone | In `/admin/roles`, `admin` should NOT appear. `company_admin` should be present | |
+| 12.4 | After any `Data/*.php` deploy, run `php scripts/clear-tenant-model-config-cache.php` (or visit `/clear-cache` on a tenant subdomain) | Tenant `model_config_*` cache rows cleared; changed form config (e.g. policy Company selector) appears | |
+
+---
+
+## Step 13 — Session 4: Persistent "Getting Started" Checklist
+
+> Reference: `docs/project/getting-started-checklist.md`.
+
+| # | Action | Expected Result | ✅ |
+|---|--------|-----------------|-----|
+| 13.1 | Log in as a newly provisioned `company_admin` on their tenant subdomain | Lands on `/admin/dashboard` with the **Getting Started** card at the top (not `/getting-started`) | |
+| 13.2 | Inspect the tasks | Checklist shows progress %, per-task CTAs, and auto-detected tasks ticked (e.g. profile if address set, structure/people if data exists) | |
+| 13.3 | Click **Skip** on a pending task, reload | Status persists as Skipped; **Resume** restores pending | |
+| 13.4 | Open Company Policies from the checklist (or `/hr/company-policies`), click **Add** | In All Companies mode the form shows a **Company** selector; saving succeeds | |
+| 13.5 | Return to dashboard and refresh | Policy auto-detection ticks "Set up your company policies"; progress updates | |
+| 13.6 | **Mark done** then **Undo** on the manual task ("Explore your HR dashboard") | Completed → Undo returns it to pending and it stays pending; auto-detected completed tasks show "Auto-detected" instead of Undo | |
+| 13.7 | Complete or skip every task | Card disappears; `companies.onboarding_completed = 1` with `onboarding_completed_at` | |
+| 13.8 | Open `/getting-started` manually | Guided wizard still loads and saves tasks (profile/structure/people) | |
+| 13.9 | Log in on the shared demo subdomain | No Getting Started card (demo never onboarded) | |
+| 13.10 | Log in as an employee user | No Getting Started card; gate does not interfere | |
 
 ---
 
@@ -242,5 +274,6 @@ echo "</pre>";
 | 10 | Platform role tenant isolation | ✅ |
 | 11 | Test suite | ✅ |
 | 12 | Verify caches | |
+| 13 | Getting Started checklist | ✅ |
 
 **If any critical step fails, do NOT merge to main.** Report the failure with the exact URL, action taken, and expected vs actual result.

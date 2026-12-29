@@ -1,10 +1,10 @@
 # Local Test Checklist — Before Moving to cPanel Staging
 
-> **Date:** 2026-12-20
-> **Branch:** `feature/multitenancy` @ `926a64f`
-> **Environment:** Local (macOS, MySQL, CLI access)
-> **Time estimate:** 45-60 minutes
-> **Covers:** Handoff v2 Tasks 1-3 (Database Pool UI, Demo→Signup Conversion, Shared Demo Environment) + regression of the existing pipeline
+> **Date:** 2026-12-20 (updated 2026-12-29 — Session 4 onboarding checklist)
+> **Branch:** `feature/multitenancy` (Session 4 head: `9d55657`)
+> **Environment:** Local (Windows 11, MySQL, Herd PHP, CLI access)
+> **Time estimate:** 45-60 minutes (+20 minutes for Step 7)
+> **Covers:** Handoff v2 Tasks 1-3 (Database Pool UI, Demo→Signup Conversion, Shared Demo Environment) + Session 4 Persistent "Getting Started" Checklist + regression of the existing pipeline
 
 ---
 
@@ -15,8 +15,9 @@
 | 0.1 | Confirm branch | `git branch --show-current` → `feature/multitenancy` | |
 | 0.2 | Pull latest | `git pull origin feature/multitenancy` | |
 | 0.3 | Clear caches | `php artisan optimize:clear` | |
-| 0.4 | Start queue worker | `php artisan queue:work` (restart after any code change: `php artisan queue:restart`) | |php 
-| 0.5 | Run unit tests | `php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php tests/Unit/DemoEnvironmentTest.php --no-configuration --bootstrap vendor/autoload.php` → expect **OK (108 tests, 168 assertions)** | |
+| 0.4 | Start queue worker | `php artisan queue:work` (restart after any code change: `php artisan queue:restart`) | |
+| 0.5 | Run unit tests | `php vendor/bin/phpunit tests/Unit/TenantMiddlewareTest.php tests/Unit/TenantInfrastructureTest.php tests/Unit/DemoEnvironmentTest.php --no-configuration --bootstrap vendor/autoload.php` → expect **OK (130 tests, 234 assertions)** | |
+| 0.5b | Run onboarding tests | `php vendor/bin/phpunit tests/Unit/CompanyOnboardingChecklistTest.php tests/Unit/ClientOnboardingTest.php tests/Unit/CompanyPolicyFormTest.php --no-configuration --bootstrap vendor/autoload.php` → expect **OK (32 tests, 153 assertions)** | |
 | 0.6 | Verify tenant DBs exist | `mysql -u root -pHonestee -e "SHOW DATABASES;"` → `client_001` … `client_010` | |
 | 0.7 | Verify pool is seeded | `mysql -u root -pHonestee -e "SELECT COUNT(*) FROM honestee.database_pool WHERE status='available';"` → ≥ 1 | |
 | 0.8 | **Subdomain routing setup** | Add to `/etc/hosts`: `127.0.0.1 demo.widelyhr.test` and `127.0.0.1 acme.widelyhr.test` (localhost/IP is always treated as central, so tenant routing MUST be tested via a hostname) | |
@@ -120,11 +121,38 @@
 
 ---
 
+## Step 7 — Session 4: Persistent "Getting Started" Checklist
+
+> **Prerequisite:** a tenant with a `company_admin` user and a host entry, e.g.
+> `test-company-1.widelyhr.test` → `127.0.0.1` (admin `test-company-1-admin@test.com`).
+> Quick reset helper (gitignored): `php storage\tmp\reset_onboarding_test.php test-company-1 Test@12345`
+> (puts the company back in "not onboarded" state, clears checklist rows, sets a known password).
+> Full reference: `docs/project/getting-started-checklist.md`.
+
+| # | Action | Expected Result | ✅ |
+|---|--------|-----------------|-----|
+| 7.1 | Run `php artisan migrate` | `company_onboarding_tasks` table exists in `honestee` (central DB) | |
+| 7.2 | Run `php storage\tmp\reset_onboarding_test.php test-company-1 Test@12345` (or equivalent) | Company #10 `onboarding_completed = 0`; its `company_onboarding_tasks` rows cleared | |
+| 7.3 | Log in at `http://test-company-1.widelyhr.test:8000` as `test-company-1-admin@test.com` | Lands on `/admin/dashboard` (not `/getting-started`) with the **Getting Started** card at the top | |
+| 7.4 | Inspect auto-detection on the existing tenant | Profile, structure and people are ✓ **Auto-detected** (address `No 123`, 2 departments/locations, 2 invitations/employees); policies + first_win pending → **60%** | |
+| 7.5 | Click **Skip** on policies, then **Resume** | Status toggles pending ⇄ skipped; progress bar updates; persists after F5 | |
+| 7.6 | Click **Mark done** on a manual task (`Explore your HR dashboard`) | Task completes; progress updates; **Undo** appears | |
+| 7.7 | Click **Undo** on the manual task | Task returns to pending and **stays pending** (no immediate auto re-complete) | |
+| 7.8 | Open policies (`Manage policies`), click **Add** | In All Companies mode the form shows a **Company** selector at the top; saving a policy succeeds (no `company_id` SQL 1364 error) | |
+| 7.9 | Return to the dashboard and refresh | Policy auto-detection ticks "Set up your company policies" (note: if the Company dropdown is missing, clear the tenant cache: `php scripts/clear-tenant-model-config-cache.php`) | |
+| 7.10 | Complete/skip every remaining task | Checklist card disappears; `honestee.companies.onboarding_completed = 1` + `onboarding_completed_at` set for company #10 | |
+| 7.11 | Log in as an employee (e.g. `employee1@test.com` with the password from 7.2) | No Getting Started card; gate does not interfere | |
+| 7.12 | Log in on the shared demo (`http://demo.hr-consuming-app.test:8000`, `demo@widelyhr.com` / `demo123`) | No Getting Started card (shared demo is never onboarded) | |
+| 7.13 | Optional fresh tenant: `/signup` → approve in `/system/signup-requests` → worker → welcome email → set password → login on new subdomain | Checklist shows **0%**, all 5 tasks pending (no address/departments/people/policies yet) | |
+
+---
+
 ## Sign-Off Criteria
 
 Move to cPanel staging only when:
-- [ ] All 123 unit tests pass
-- [ ] Steps 1-6 above all pass locally
+- [ ] All unit tests pass (**130 tests, 234 assertions** tenant/demo + **32 tests, 153 assertions** onboarding/policy)
+- [ ] Steps 1-7 above all pass locally
 - [ ] `main` branch untouched (still `71bb1f6`)
 - [ ] All work committed and pushed to `feature/multitenancy`
 - [ ] `php artisan queue:restart` run after the final pull (workers hold old code)
+- [ ] On staging: `php scripts/clear-tenant-model-config-cache.php` run after deploy (tenant DB cache holds Data configs)

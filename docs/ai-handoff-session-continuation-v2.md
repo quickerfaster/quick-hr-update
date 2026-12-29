@@ -15,18 +15,19 @@
 - **`config/onboarding.php`** — config-driven task definitions: `company_profile`, `structure`, `people`, `policies`, `first_win` (title, description, icon, CTA, named route, order, skippable, auto-detect strategy).
 - **Migration** `2026_12_27_000001_create_company_onboarding_tasks_table.php` — per-company task status (`pending` / `completed` / `skipped`) with `unique(company_id, task_key)`.
 - **`App\Models\CompanyOnboardingTask`** — central-connection model with status helpers + `markCompleted()` / `markSkipped()` / `reopen()`.
-- **`App\Services\Onboarding\CompanyOnboardingChecklist`** — checklist service: `start()`, `sync()` (auto-detection), `tasks()`, `progress()`, `isResolved()`, `hasStarted()`, `complete()`, `skip()`, `reopen()`. Marks `companies.onboarding_completed` only when every task is completed or skipped. Auto-detection completes tasks from normal UI data (company profile, departments/locations, invitations/employees, policies) and tolerates missing tables.
-- **`App\Http\Livewire\CompanyOnboardingChecklist`** + `resources/views/livewire/company-onboarding-checklist.blade.php` — dashboard widget (progress bar, per-task CTAs, Mark done / Skip / Resume / Undo). Restricted to `company_admin`, hidden on the shared demo subdomain, hidden once resolved.
+- **`App\Services\Onboarding\CompanyOnboardingChecklist`** — checklist service: `start()`, `sync()` (auto-detection), `tasks()` (includes `auto` flag), `progress()`, `isResolved()`, `hasStarted()`, `complete()`, `skip()`, `reopen()`. Marks `companies.onboarding_completed` only when every task is completed or skipped. Auto-detection completes tasks from normal UI data (company address, departments/locations, invitations/employees, policies) and tolerates missing tables.
+- **`App\Http\Livewire\CompanyOnboardingChecklist`** + `resources/views/livewire/company-onboarding-checklist.blade.php` — dashboard widget (progress bar, per-task CTAs, Mark done / Skip / Resume). Restricted to `company_admin`, hidden on the shared demo subdomain, hidden once resolved. **Undo** is shown only for manual tasks (auto-detected completions show an "Auto-detected" label); auto-detection runs on mount only and user actions reload without re-syncing.
 - **Admin dashboard** — widget rendered above the dashboard in `resources/views/vendor/qf-core/admin/dashboard.blade.php`. **Note:** published `qf-core` views must live at `resources/views/vendor/qf-core/{admin,system}/<view>.blade.php` (the namespace root is `vendor/qf-core`). The pre-existing published copies under `vendor/qf-core/admin/admin/...` are one level too deep and are **not** picked up by the view finder.
 - **Gate integration** — `EnsureCompanyOnboarded` considers the checklist: resolved → marks company onboarded; started → lets the admin navigate freely; not yet started → redirects to `admin.dashboard` (checklist visible) instead of the blocking wizard. Dashboard + `/getting-started` are never blocked.
 - **Fortify landing** — new tenant admins land on `/admin/dashboard` with the checklist; `adminLanding` marks the company onboarded if the checklist is already resolved.
 - **Wizard integration** — `OnboardingWizard` records checklist tasks (`saveProfile` → `company_profile`, `saveStructure`/`skipStructure` → `structure`, `sendInvites`/`skipInvites` → `people`) and no longer marks the company onboarded early — remaining tasks stay on the dashboard checklist.
-- **Tests** — `tests/Unit/CompanyOnboardingChecklistTest.php` (new); `ClientOnboardingTest` updated for the new gate/Fortify behavior.
+- **Tests** — `tests/Unit/CompanyOnboardingChecklistTest.php` (new), `tests/Unit/CompanyPolicyFormTest.php` (new), `ClientOnboardingTest` updated for the new gate/Fortify behavior.
 
 ### 4.2 Verification
 - Migration applied locally (`2026_12_27_000001_create_company_onboarding_tasks_table`).
 - Service exercised transactionally (start → complete/skip → resolved → company onboarded → reopen).
-- Suites: **OK (130 tests, 234 assertions)** (tenant/demo) + onboarding suites pass.
+- Physically verified on local tenant `test-company-1`: checklist shows on `/admin/dashboard` (auto-detects profile/structure/people = 60%, policies + first_win pending), policy created via `/hr/company-policies` (Company selector in All Companies mode) ticks the policies task, manual `first_win` Mark done/Undo works, auto-detected tasks show the "Auto-detected" label and re-detect on reload.
+- Suites: **OK (130 tests, 234 assertions)** (tenant/demo) + **OK (32 tests, 153 assertions)** (onboarding + policy form).
 
 ### 4.3 Fixes found during physical testing
 - **Dashboard view override path** — published qf-core views resolve from `resources/views/vendor/qf-core` as the namespace root, so the checklist override was added at `resources/views/vendor/qf-core/admin/dashboard.blade.php`. The pre-existing `vendor/qf-core/admin/admin/dashboard.blade.php` copy is one level too deep and is ignored by the view finder.
@@ -34,11 +35,22 @@
 - **Tenant-side config cache gotcha** — `CACHE_STORE=database` means the cache lives in the **tenant DB** on tenant subdomains; `ModelConfigRepository` caches `Data/*.php` configs for 24h. After changing any Data config, `php artisan optimize:clear` in CLI only clears the central cache. Run `php scripts/clear-tenant-model-config-cache.php` or visit `/clear-cache` on the tenant subdomain to flush `model_config_*` rows from every `client_*` DB.
 - **Checklist Undo scoped to manual tasks** — `tasks()` now exposes `auto` (detect strategy != manual). The widget shows **Undo** only for manual tasks; auto-detected completions show an "Auto-detected" label. `CompanyOnboardingChecklist::mount()` runs `sync()` once; `complete` / `skip` / `reopen` reload state with `sync: false` so Undo/Resume are not immediately re-detected back to completed.
 
-### 4.4 Known follow-ups
-- Instrument onboarding events (started / step completed / skipped / finished).
-- Optional email nudges for unfinished checklists.
-- Level-2 per-company checklist when an admin adds a company.
-- Sample-data / empty-state CTAs for new tenants.
+### 4.4 Next steps / open items (prioritised)
+1. **Run the regression + onboarding checklists before staging** — `docs/local-test-checklist.md` (including new Step 7) and `docs/staging-test-checklist.md` Step 13. In particular, verify the fresh-tenant flow end-to-end (signup → approve → provision → first login → checklist).
+2. **Staging deploy note (important)** — after deploying, run migrations and `php scripts/clear-tenant-model-config-cache.php` on the server (or visit `/clear-cache` on each tenant subdomain). `optimize:clear` only clears the central DB cache; existing tenants otherwise keep the stale `policies.company_policy` config and the policy form will not show the Company selector.
+3. **Welcome email checklist CTA** (analysis D12, P1-9) — link the trial/converted welcome email to the tenant dashboard/checklist (currently only mentions "short setup").
+4. **Instrumentation** (analysis P2-14) — events for started / task completed / skipped / finished to measure time-to-value and drop-off (e.g. a `CompanyOnboardingEvent` table or activity log entries).
+5. **Optional email nudges** — reminder drip for unfinished checklists (cPanel-safe; queued via the central `worker.sh`).
+6. **Level-2 per-company onboarding** — when an admin adds a second company, offer a lightweight per-company checklist (task rows are already keyed by `company_id`).
+7. **First win depth** — `first_win` is currently manual ("Explore your HR dashboard"). Consider a real first-win task once payroll/attendance preview or sample data is enabled.
+8. **Sample data / empty-state CTAs** for new tenants (analysis P2-10/11).
+9. **Library follow-ups** (analysis D6/D10/D11): `app_tour.steps` vs `app_tour.workspace` mismatch, placeholder admin/system onboarding pages, `SystemSetting` model inconsistency.
+10. **Ops note** — consider whether tenant DBs should keep using the database cache store in production (config changes require per-tenant cache clears) or switch to a shared cache store.
+
+### 4.5 Commits (Session 4 — consuming app `feature/multitenancy`)
+`0a2af84` (checklist feature), `640d576` (profile detection via address), `0458361` (dashboard view override path), `d5fc893` (policy form `company_id` + model fallback), `f510007` (tenant cache clear script + docs), `9d55657` (scope Undo to manual tasks; no auto re-detect on actions).
+
+Library (`ui-library` `main`): unchanged at `924d56c`.
 
 ---
 

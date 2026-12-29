@@ -1,9 +1,15 @@
 # Onboarding & First-Login Analysis — WidelyHR
 
-> **Type:** Inspection / analysis (no code changed)
-> **Date:** 2026-12-26
+> **Type:** Inspection / analysis (written 2026-12-26 before fixes)
+> **Date:** 2026-12-26 · **Status updated:** 2026-12-29
 > **Branch:** `feature/multitenancy` (consuming app) · `main` (ui-library)
 > **Scope:** What happens when a **client signs up and logs in for the first time** — the onboarding experience — plus recommendations grounded in best practice, user expectations, and competitor approaches.
+>
+> **Status (2026-12-29):** Most P0/P1 items below have been fixed in Sessions 3–4
+> (first-login gate, `/onboarding` collision, functional wizard, persistent
+> Getting Started checklist on the admin dashboard, Fortify landing, welcome
+> email copy). See **§13 Resolution status** for the per-defect breakdown and
+> the remaining open items.
 
 ---
 
@@ -360,3 +366,73 @@ The **lead → demo → trial → convert → provision** pipeline **respects** 
 **Layouts:**
 - `resources/views/vendor/qf/components/layouts/base-layout.blade.php:51-52`
 - `resources/views/vendor/qf/layouts/app.blade.php:63-64`
+
+**Session 4 (checklist) — added:**
+- `config/onboarding.php`
+- `database/migrations/2026_12_27_000001_create_company_onboarding_tasks_table.php`
+- `app/Models/CompanyOnboardingTask.php`
+- `app/Services/Onboarding/CompanyOnboardingChecklist.php`
+- `app/Http/Livewire/CompanyOnboardingChecklist.php`
+- `resources/views/livewire/company-onboarding-checklist.blade.php`
+- `resources/views/vendor/qf-core/admin/dashboard.blade.php` (correct published override path)
+- `scripts/clear-tenant-model-config-cache.php`
+- `tests/Unit/CompanyOnboardingChecklistTest.php`, `tests/Unit/CompanyPolicyFormTest.php`
+- Feature reference: `docs/project/getting-started-checklist.md`
+
+---
+
+## 13. Resolution status (updated 2026-12-29)
+
+### Defects (from §6)
+
+| # | Status | Notes |
+|---|--------|-------|
+| D1 | ✅ Fixed (Sessions 3–4) | `EnsureCompanyOnboarded` + Fortify landing; new admins land on `/admin/dashboard` with the persistent checklist |
+| D2 | ✅ Fixed (Session 3) | `/onboarding` restored to the HR employee wizard (`hr.onboarding.wizard`); client flow lives at `/getting-started` (`onboarding.client`) |
+| D3 | ✅ Fixed (Sessions 3–4) | `OnboardingWizard` persists profile/structure/invitations and records checklist tasks |
+| D4 | ⚠️ Partially fixed | `/getting-started` is behind `auth`; the library's `/setup` route is still public (out of app scope) |
+| D5 | ➖ Superseded | Library setup checklist/wizard replaced by the app-level Getting Started checklist; library `app_setup.php` remains incomplete |
+| D6 | ❌ Open | Tour still reads `app_tour.workspace` while config defines `app_tour.steps` |
+| D7 | ➖ Superseded | Library onboarding task list not needed; checklist lives on the admin dashboard |
+| D8 | ➖ Superseded | App `EnsureCompanyOnboarded` gate used instead of library `CheckSetup` |
+| D9 | ❌ Open / obsolete | HR `OnboardingTaskSeeder` still fully commented out |
+| D10 | ❌ Open | Placeholder admin/system onboarding pages |
+| D11 | ❌ Open | Library `SystemSetting` model inconsistency |
+| D12 | ⚠️ Partially fixed | Welcome emails mention first-login setup but do not link directly to the checklist yet |
+| D13 | ✅ Fixed (Session 4) | Getting Started checklist now shown on `/admin/dashboard` for admins |
+
+### Recommendations (from §8)
+
+| Item | Status |
+|------|--------|
+| P0-1 `/onboarding` collision | ✅ Done (Session 3) |
+| P0-2 First-login gate | ✅ Done (Sessions 3–4, checklist-aware) |
+| P0-3 Functional wizard | ✅ Done (Sessions 3–4) |
+| P0-4 Protect routes | ✅ `/getting-started` auth-protected (library `/setup` still open) |
+| P1-5 Fix library setup config | ➖ Superseded by app-level checklist |
+| P1-6 Fix tour | ❌ Open (library) |
+| P1-7 Re-enable tasks / gate | ➖ Replaced by app checklist + `EnsureCompanyOnboarded` |
+| P1-8 "Getting Started" checklist on dashboard with progress + skip/resume | ✅ Done (Session 4) |
+| P1-9 Onboarding CTA in welcome email | ⚠️ Copy only; direct checklist link still to add |
+| P2-10 Sample data / demo mode | ❌ Open |
+| P2-11 Empty-state CTAs | ❌ Open |
+| P2-12 Placeholder admin/system pages | ❌ Open |
+| P2-13 Re-enable `OnboardingTaskSeeder` | ❌ Open / obsolete |
+| P2-14 Onboarding instrumentation/events | ❌ Open |
+
+### Issues found & fixed during Session 4 physical testing
+
+- **Dashboard view override path** — published `qf-core` views resolve from `resources/views/vendor/qf-core` root; added `vendor/qf-core/admin/dashboard.blade.php` (the older `admin/admin/` copy is ignored).
+- **Company Policy create in All Companies mode** — `policies.company_policy` config was missing `company_id` fieldDefinition + field group; added them plus a `CompanyPolicy` creating fallback (`tests/Unit/CompanyPolicyFormTest.php`).
+- **Tenant-side config cache** — with `CACHE_STORE=database`, tenant subdomains cache Data configs in `client_XXX.cache`; clear with `php scripts/clear-tenant-model-config-cache.php` or `/clear-cache` on the tenant subdomain after changing a Data config.
+- **Checklist Undo** — Undo is now only offered for manual tasks; auto-detected completions show an "Auto-detected" label; user actions reload state without re-running auto-detection.
+
+### Remaining onboarding work (priority order)
+
+1. Welcome email → direct checklist/dashboard CTA (D12 / P1-9).
+2. Onboarding instrumentation events (P2-14).
+3. Optional reminder emails for unfinished checklists.
+4. Level-2 per-company checklist when an admin adds a company.
+5. First-win depth (sample data or payroll/attendance preview once those modules are enabled).
+6. Sample data / empty-state CTAs (P2-10/11).
+7. Library follow-ups: tour config (D6), placeholder pages (D10), `SystemSetting` (D11), public `/setup` (D4).

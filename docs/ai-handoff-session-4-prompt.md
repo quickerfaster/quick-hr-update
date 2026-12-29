@@ -1,5 +1,12 @@
 # AI Handoff — Session 4 Prompt (Ready to Paste)
 
+> **✅ STATUS (2026-12-29): COMPLETED.** Session 4 built the persistent
+> Getting Started checklist and physically verified it on `test-company-1`.
+> For the current state, commits and next steps see
+> `docs/ai-handoff-session-continuation-v2.md` (Session 4 section) and
+> `docs/project/getting-started-checklist.md`. This document is kept as the
+> historical task brief.
+>
 > **Paste this entire document into a new AI session to continue development.**
 > **Date:** 2026-12-27 · **From:** Windows 11 session (session 3) · **To:** next session
 
