@@ -114,6 +114,11 @@ Rendered on the admin dashboard above the dashboard widget grid:
 - Never shown on the shared demo subdomain.
 - Hidden once resolved.
 - Actions: **Mark done**, **Skip**, **Resume**, **Undo** — plus a CTA link per task.
+  - **Undo** is only offered for **manual** tasks (e.g. `first_win`). Tasks
+    completed by **auto-detection** show an "Auto-detected" label instead,
+    because their data still exists and a reopen would immediately re-complete.
+  - Auto-detection runs on initial component mount only; user actions
+    (complete / skip / reopen) reload state without re-syncing.
 - Links to the guided wizard (`onboarding.client`).
 
 View: `resources/views/livewire/company-onboarding-checklist.blade.php`.

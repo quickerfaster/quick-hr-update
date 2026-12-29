@@ -197,6 +197,10 @@ class CompanyOnboardingChecklistTest extends TestCase
         $this->assertStringContainsString('function complete', $content);
         $this->assertStringContainsString('function skip', $content);
         $this->assertStringContainsString('function reopen', $content);
+        // Auto-detection runs only on initial mount; user actions reload
+        // state without re-detecting so Undo/Resume are not undone instantly.
+        $this->assertStringContainsString('sync: true', $content);
+        $this->assertStringContainsString('sync: false', $content);
     }
 
     #[Test]
@@ -212,6 +216,10 @@ class CompanyOnboardingChecklistTest extends TestCase
         $this->assertStringContainsString("wire:click=\"reopen(", $content);
         $this->assertStringContainsString("route('onboarding.client')", $content);
         $this->assertStringContainsString("progress-bar", $content);
+        // Undo is only offered for manual tasks; auto-detected completions
+        // get an "Auto-detected" label instead.
+        $this->assertStringContainsString("! \$task['auto']", $content);
+        $this->assertStringContainsString('Auto-detected', $content);
     }
 
     #[Test]

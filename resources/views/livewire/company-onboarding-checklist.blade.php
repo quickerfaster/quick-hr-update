@@ -67,10 +67,18 @@
 
                             <div class="d-flex flex-wrap align-items-center gap-2">
                                 @if ($task['completed'])
-                                    <button type="button" class="btn btn-sm btn-outline-secondary"
-                                            wire:click="reopen('{{ $task['key'] }}')">
-                                        Undo
-                                    </button>
+                                    @if (! $task['auto'])
+                                        {{-- Manual tasks can be undone; auto-detected tasks
+                                             reflect real setup data and would re-complete. --}}
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                wire:click="reopen('{{ $task['key'] }}')">
+                                            Undo
+                                        </button>
+                                    @else
+                                        <span class="small text-muted" title="Completed automatically from your setup data">
+                                            <i class="fas fa-circle-check me-1"></i>Auto-detected
+                                        </span>
+                                    @endif
                                 @else
                                     <a href="{{ $task['url'] }}" class="btn btn-sm btn-primary">
                                         {{ $task['cta'] }}

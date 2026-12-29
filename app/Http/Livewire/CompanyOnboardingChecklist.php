@@ -36,28 +36,34 @@ class CompanyOnboardingChecklist extends Component
 
     public function mount(): void
     {
-        $this->load();
+        // Initial load applies auto-detection so tasks completed through the
+        // normal UI are ticked off.
+        $this->load(sync: true);
     }
 
     public function complete(string $taskKey): void
     {
         $this->service()?->complete($taskKey);
 
-        $this->load();
+        // Reload state without re-running auto-detection.
+        $this->load(sync: false);
     }
 
     public function skip(string $taskKey): void
     {
         $this->service()?->skip($taskKey);
 
-        $this->load();
+        $this->load(sync: false);
     }
 
     public function reopen(string $taskKey): void
     {
         $this->service()?->reopen($taskKey);
 
-        $this->load();
+        // Do not auto-detect immediately after an explicit user action —
+        // otherwise an auto-detected task would flip straight back to
+        // completed and Undo would appear to do nothing.
+        $this->load(sync: false);
     }
 
     public function render()
@@ -67,8 +73,11 @@ class CompanyOnboardingChecklist extends Component
 
     /**
      * Load the checklist state for the current tenant admin.
+     *
+     * @param  bool  $sync  Apply auto-detection (true on first load only; user
+     *                      actions reload state without re-detecting).
      */
-    protected function load(): void
+    protected function load(bool $sync = false): void
     {
         $this->visible = false;
         $this->resolved = false;
@@ -84,7 +93,10 @@ class CompanyOnboardingChecklist extends Component
         }
 
         $service->start();
-        $service->sync();
+
+        if ($sync) {
+            $service->sync();
+        }
 
         $this->companyName = (string) ($service->company()->name ?? '');
         $this->tasks = $service->tasks();

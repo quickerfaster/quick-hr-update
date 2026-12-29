@@ -146,6 +146,10 @@ class CompanyOnboardingChecklist
                 'cta' => $definition['cta'] ?? 'Open',
                 'url' => $this->resolveUrl($definition),
                 'skippable' => (bool) ($definition['skippable'] ?? true),
+                // Auto-detected tasks reflect real setup data (departments,
+                // policies, etc.) and re-complete on the next sync, so they
+                // are not user-reopenable like manual tasks.
+                'auto' => ($definition['detect'] ?? 'manual') !== 'manual',
                 'status' => $status,
                 'completed' => $status === CompanyOnboardingTask::STATUS_COMPLETED,
                 'skipped' => $status === CompanyOnboardingTask::STATUS_SKIPPED,
