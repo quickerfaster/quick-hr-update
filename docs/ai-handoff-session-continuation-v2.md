@@ -31,6 +31,7 @@
 ### 4.3 Fixes found during physical testing
 - **Dashboard view override path** — published qf-core views resolve from `resources/views/vendor/qf-core` as the namespace root, so the checklist override was added at `resources/views/vendor/qf-core/admin/dashboard.blade.php`. The pre-existing `vendor/qf-core/admin/admin/dashboard.blade.php` copy is one level too deep and is ignored by the view finder.
 - **Company Policy create failed in "All Companies" mode** — `company_admin` defaults to session `current_company_id = 0`, so `DataTableForm` skips auto-injecting `company_id`, and `company_policies.company_id` is NOT NULL. `app/Modules/Policies/Data/company_policy.php` was missing the `company_id` fieldDefinition + fieldGroup that every other module has; added both (Company selector) and a `CompanyPolicy::booted()` creating fallback to the authenticated user's company / session company. Test: `tests/Unit/CompanyPolicyFormTest.php`.
+- **Tenant-side config cache gotcha** — `CACHE_STORE=database` means the cache lives in the **tenant DB** on tenant subdomains; `ModelConfigRepository` caches `Data/*.php` configs for 24h. After changing any Data config, `php artisan optimize:clear` in CLI only clears the central cache. Run `php scripts/clear-tenant-model-config-cache.php` or visit `/clear-cache` on the tenant subdomain to flush `model_config_*` rows from every `client_*` DB.
 
 ### 4.4 Known follow-ups
 - Instrument onboarding events (started / step completed / skipped / finished).
