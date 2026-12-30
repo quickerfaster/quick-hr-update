@@ -47,7 +47,7 @@
 - `464de89` — feat(deploy): direct-clone cPanel pipeline, docroot provisioning, ProductionSeeder + guards.
 - `b1072af` — docs: correct session 6 commit hash in handoff.
 - `ed0f210` — fix(deploy): resolve ui-library from GitHub VCS in `composer.lock` + harden composer step (lock detection/abort, vendor guard, `DeploymentConfigTest` coverage, docs).
-- Library fix for the second staging deploy failure: `ui-library` `main` commit `c5e72a2` — fix(discovery): never autoload module Tests files (no-dev deploy fatal). Consuming app `composer.lock` updated to `c5e72a2` + regression test in `DeploymentConfigTest`.
+- Library fix for the second staging deploy failure: `ui-library` `main` commit `c5e72a2` — fix(discovery): never autoload module Tests files (no-dev deploy fatal). Consuming app commit `dfee6b2` — fix(deploy): pin ui-library discovery no-dev fix + regression test (lock updated to `c5e72a2`, `DeploymentConfigTest` coverage, docs).
 - Note: these are **not yet** on `main`; staging must be verified first. When merging to `main`, keep `main`'s `composer.json` **and `composer.lock`** on the GitHub VCS repo (never commit `C:/Projects/Laravel/ui-library` into `main`).
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (61 tests, 363 assertions)** onboarding/deploy suites.
 
