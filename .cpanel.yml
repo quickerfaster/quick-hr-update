@@ -1,128 +1,176 @@
 deployment:
   tasks:
-    # ── Environment ──────────────────────────────────────────────
-    # Set to "staging" or "production" — all paths resolve from this.
-    # CHANGE THIS before deploying: "staging" for agriwatts-demo, "production" for agriwatts
-    - export DEPLOY_ENV=production
-    # ──────────────────────────────────────────────────────────────
+    # ══════════════════════════════════════════════════════════════════════
+    # WidelyHR — cPanel deploy (DIRECT-CLONE layout)
+    #
+    # The repository is cloned directly into the app folder:
+    #   Production : /home/quickerf/widelyhr          (branch: main)
+    #   Staging    : /home/quickerf/widelyhr_staging  (branch: feature/multitenancy
+    #                until it is verified and merged into main)
+    #
+    # Document roots (outside the app folder; provisioned by this script):
+    #   Production : /home/quickerf/public_html/widelyhr.com
+    #                /home/quickerf/public_html/_wildcard_.widelyhr.com
+    #                /home/quickerf/public_html/demo.widelyhr.com
+    #   Staging    : /home/quickerf/public_html/staging.widelyhr.com
+    #                (+ _wildcard_.staging.widelyhr.com if it exists)
+    #
+    # .env is NOT tracked — create it in the app folder before the first
+    # deploy (templates: deploy/env.production.example / env.staging.example).
+    # ══════════════════════════════════════════════════════════════════════
 
-    - export COMPOSER_BIN=/home/quickerf/composer.phar
-
-    # Resolve paths based on DEPLOY_ENV
+    # ── 0. Environment detection + logging ────────────────────────────
     - |
-      if [ "$DEPLOY_ENV" = "staging" ]; then
-        export REPOPATH=/home/quickerf/laravel_suites_repo/agriwatts-demo
-        export DEPLOYPATH=/home/quickerf/agriwatts-demo
-        export DOCROOT=/home/quickerf/public_html/agriwatts-demo.quickerfaster.com
-      else
-        export REPOPATH=/home/quickerf/laravel_suites_repo/quick_hr
-        export DEPLOYPATH=/home/quickerf/quick_hr
-        export DOCROOT=/home/quickerf/public_html/agriwatts.quickerfaster.com
+      export DEPLOYPATH="$(pwd)"
+      export PHP_BIN=/opt/cpanel/ea-php84/root/usr/bin/php
+      if [ ! -x "$PHP_BIN" ]; then export PHP_BIN=ea-php84; fi
+      export COMPOSER_BIN=/home/quickerf/composer.phar
+      export LOGDIR=/home/quickerf/deploy_logs
+      mkdir -p "$LOGDIR"
+
+      case "$DEPLOYPATH" in
+        */widelyhr_staging)
+          export DEPLOY_ENV=staging
+          export DOCROOTS="/home/quickerf/public_html/staging.widelyhr.com /home/quickerf/public_html/_wildcard_.staging.widelyhr.com"
+          ;;
+        *)
+          export DEPLOY_ENV=production
+          export DOCROOTS="/home/quickerf/public_html/widelyhr.com /home/quickerf/public_html/_wildcard_.widelyhr.com /home/quickerf/public_html/demo.widelyhr.com"
+          ;;
+      esac
+
+      export LOGFILE="$LOGDIR/deploy_${DEPLOY_ENV}_$(date +%Y-%m-%d_%H-%M-%S).log"
+      echo "===== Deployment started at $(date) — env=$DEPLOY_ENV repo=$DEPLOYPATH =====" >> "$LOGFILE"
+
+    # ── 1. Sanity checks ─────────────────────────────────────────────
+    - |
+      if [ ! -f "$DEPLOYPATH/.env" ]; then
+        echo "ERROR: $DEPLOYPATH/.env is missing — create it from deploy/env.${DEPLOY_ENV}.example before deploying." >> "$LOGFILE"
+        exit 1
+      fi
+      if [ ! -f "$DEPLOYPATH/artisan" ]; then
+        echo "ERROR: $DEPLOYPATH/artisan not found — is the repo cloned into this folder?" >> "$LOGFILE"
+        exit 1
+      fi
+      echo "Git HEAD: $(cd "$DEPLOYPATH" && /usr/bin/git log -1 --oneline 2>/dev/null || echo n/a)" >> "$LOGFILE"
+      echo "Git changed files: $(cd "$DEPLOYPATH" && /usr/bin/git status --short 2>/dev/null | wc -l)" >> "$LOGFILE"
+      echo "PHP: $($PHP_BIN -v 2>&1 | head -n 1)" >> "$LOGFILE"
+      chmod +x "$DEPLOYPATH/worker.sh" 2>/dev/null || true
+
+    # ── 2. Composer install ──────────────────────────────────────────
+    # feature/multitenancy points composer.json at the local Windows path
+    # repo (C:/Projects/Laravel/ui-library). Temporarily switch ui-library
+    # to the GitHub VCS repo for the server install, then restore the
+    # tracked files so the git working tree stays clean.
+    - /bin/echo "Installing PHP dependencies..." >> "$LOGFILE"
+    - |
+      cd "$DEPLOYPATH" || exit 1
+
+      if grep -q '"type": "path"' composer.json 2>/dev/null; then
+        echo "composer.json uses a local path repository — temporarily switching ui-library to the GitHub VCS repo." >> "$LOGFILE"
+        cp -f composer.json composer.json.deploy-bak
+        cp -f composer.lock composer.lock.deploy-bak 2>/dev/null || true
+
+        "$PHP_BIN" -r '
+          $file = "composer.json";
+          $json = json_decode(file_get_contents($file), true);
+          $json["repositories"] = [["type" => "vcs", "url" => "https://github.com/quickerfaster/ui-library"]];
+          $json["require"]["quicker-faster/ui-library"] = "dev-main";
+          file_put_contents($file, json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        ' >> "$LOGFILE" 2>&1
+
+        "$PHP_BIN" -d memory_limit=512M "$COMPOSER_BIN" update quicker-faster/ui-library --no-dev --no-scripts --no-interaction >> "$LOGFILE" 2>&1
+        echo "ui-library server update exit code: $?" >> "$LOGFILE"
       fi
 
+      "$PHP_BIN" -d memory_limit=512M "$COMPOSER_BIN" install --no-dev --no-scripts --optimize-autoloader --no-interaction >> "$LOGFILE" 2>&1
+      echo "composer install exit code: $?" >> "$LOGFILE"
 
+      if [ -f composer.json.deploy-bak ]; then mv -f composer.json.deploy-bak composer.json; fi
+      if [ -f composer.lock.deploy-bak ]; then mv -f composer.lock.deploy-bak composer.lock; fi
 
-    - export LOGDIR=/home/quickerf/deploy_logs
-    - mkdir -p $LOGDIR
-    - export LOGFILE=$LOGDIR/deploy_$(date +"%Y-%m-%d_%H-%M-%S").log
+    # ── 2b. Ensure APP_KEY is set (generated on first deploy if blank) ─
+    - |
+      if ! grep -q '^APP_KEY=base64:' "$DEPLOYPATH/.env"; then
+        echo "APP_KEY missing in .env — generating with artisan key:generate..." >> "$LOGFILE"
+        cd "$DEPLOYPATH" && "$PHP_BIN" artisan key:generate --force >> "$LOGFILE" 2>&1
+      fi
 
-    # Start log
-    - /bin/echo "===== Deployment started at $(date) =====" >> $LOGFILE
+    # ── 3. Storage skeleton ──────────────────────────────────────────
+    - /bin/echo "Ensuring storage folders..." >> "$LOGFILE"
+    - /bin/sh -c '/bin/mkdir -p "$DEPLOYPATH/storage/framework/cache/data" "$DEPLOYPATH/storage/framework/sessions" "$DEPLOYPATH/storage/framework/views" "$DEPLOYPATH/bootstrap/cache" "$DEPLOYPATH/storage/logs" "$DEPLOYPATH/storage/app/public/uploads/hr.document" "$DEPLOYPATH/storage/app/public/uploads/hr.employee_profile" "$DEPLOYPATH/storage/app/public/documents" >> "$LOGFILE" 2>&1'
 
-    # Pull latest changes from GitHub
-    - /bin/echo "Pulling latest changes from GitHub..." >> $LOGFILE
-    - cd $REPOPATH && /usr/bin/git pull origin main >> $LOGFILE 2>&1
+    # ── 4. Database migrations + safe central seed ───────────────────
+    - /bin/echo "Running database migrations..." >> "$LOGFILE"
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" -d memory_limit=512M artisan migrate --force >> "$LOGFILE" 2>&1'
 
-    # Clean destination folder but preserve .env, .cpanel.yml, storage,
-    # bootstrap/cache, and public/downloads (APKs are gitignored and
-    # uploaded separately — they must survive deploys).
-    - /bin/echo "Cleaning destination folder..." >> $LOGFILE
-    - /bin/sh -c 'for f in $(/bin/ls -A "$DEPLOYPATH"); do
-        if [ "$f" = "public" ]; then
-          for g in $(/bin/ls -A "$DEPLOYPATH/public"); do
-            [ "$g" = "downloads" ] || /bin/rm -rf "$DEPLOYPATH/public/$g";
-          done
-        elif [ "$f" = ".env" ] || [ "$f" = ".cpanel.yml" ] || [ "$f" = "storage" ] || [ "$f" = "bootstrap/cache" ]; then
-          :
-        else
-          /bin/rm -rf "$DEPLOYPATH/$f";
+    - /bin/echo "Seeding central platform data (roles, permissions, super admin from env)..." >> "$LOGFILE"
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" -d memory_limit=512M artisan db:seed --class=ProductionSeeder --force >> "$LOGFILE" 2>&1'
+
+    # ── 5. Caches + package discovery + tenant model-config cache ────
+    - /bin/echo "Running Artisan post-deploy tasks..." >> "$LOGFILE"
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" artisan config:clear >> "$LOGFILE" 2>&1'
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" artisan cache:clear >> "$LOGFILE" 2>&1'
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" artisan package:discover >> "$LOGFILE" 2>&1'
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" artisan optimize:clear >> "$LOGFILE" 2>&1'
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" scripts/clear-tenant-model-config-cache.php >> "$LOGFILE" 2>&1'
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" artisan queue:restart >> "$LOGFILE" 2>&1'
+
+    # ── 6. Provision document roots ──────────────────────────────────
+    # Wrapper index.php + Laravel rewrite rules (appended after cPanel's
+    # handler block) + storage/assets symlinks.
+    - /bin/echo "Provisioning document roots..." >> "$LOGFILE"
+    - |
+      for DOCROOT in $DOCROOTS; do
+        if [ ! -d "$DOCROOT" ]; then
+          echo "Docroot not present, skipping: $DOCROOT" >> "$LOGFILE"
+          continue
         fi
-      done' >> $LOGFILE 2>&1
 
-    # Copy repository files to deployment path
-    - /bin/echo "Copying files to deployment path..." >> $LOGFILE
-    - /bin/sh -c 'cd "$REPOPATH" && /bin/cp -a $(/bin/ls -A | grep -vE "^(\.git|\.env|\.cpanel\.yml)$") "$DEPLOYPATH" 2>/dev/null || true' >> $LOGFILE 2>&1
+        if [ "$DEPLOY_ENV" = "staging" ]; then
+          cp -f "$DEPLOYPATH/deploy/docroot/index.staging.php" "$DOCROOT/index.php"
+        else
+          cp -f "$DEPLOYPATH/deploy/docroot/index.production.php" "$DOCROOT/index.php"
+        fi
 
-    # Ensure Laravel storage and cache directories exist and are writable
-    - /bin/echo "Ensuring Laravel storage and cache folders exist..." >> $LOGFILE
-    - /bin/sh -c '/bin/mkdir -p $DEPLOYPATH/storage/framework/cache/data \
-                   $DEPLOYPATH/storage/framework/sessions \
-                   $DEPLOYPATH/storage/framework/views \
-                   $DEPLOYPATH/bootstrap/cache \
-                   $DEPLOYPATH/storage/logs' >> $LOGFILE 2>&1
+        if [ ! -f "$DOCROOT/.htaccess" ]; then touch "$DOCROOT/.htaccess"; fi
+        if ! grep -q 'BEGIN WidelyHR Laravel' "$DOCROOT/.htaccess" 2>/dev/null; then
+          printf '\n' >> "$DOCROOT/.htaccess"
+          cat "$DEPLOYPATH/deploy/docroot/htaccess-laravel.conf" >> "$DOCROOT/.htaccess"
+          echo "Appended Laravel rewrite rules: $DOCROOT/.htaccess" >> "$LOGFILE"
+        fi
 
-    # Ensure storage/app/public directories exist for file uploads
-    - /bin/echo "Ensuring storage/app/public folders exist..." >> $LOGFILE
-    - /bin/sh -c '/bin/mkdir -p $DEPLOYPATH/storage/app/public/uploads/hr.document \
-                   $DEPLOYPATH/storage/app/public/uploads/hr.employee_profile \
-                   $DEPLOYPATH/storage/app/public/documents' >> $LOGFILE 2>&1
+        if [ ! -e "$DOCROOT/storage" ] && [ ! -L "$DOCROOT/storage" ]; then
+          ln -sfn "$DEPLOYPATH/storage/app/public" "$DOCROOT/storage"
+        fi
 
-    # Create storage symlink in the document root (not in Laravel's public/).
-    # The app is served from a separate document root, so asset('storage/...')
-    # resolves against DOCROOT, not DEPLOYPATH/public.
-    - /bin/echo "Creating storage symlink in document root..." >> $LOGFILE
-    - /bin/sh -c '[ -L "$DOCROOT/storage" ] || /bin/ln -s $DEPLOYPATH/storage/app/public $DOCROOT/storage' >> $LOGFILE 2>&1
+        for item in downloads images favicon.ico robots.txt; do
+          if [ -e "$DEPLOYPATH/public/$item" ] && [ ! -e "$DOCROOT/$item" ] && [ ! -L "$DOCROOT/$item" ]; then
+            ln -sfn "$DEPLOYPATH/public/$item" "$DOCROOT/$item"
+          fi
+        done
 
-    # Install Composer locally if missing
-    - /bin/echo "Checking Composer..." >> $LOGFILE
-    - /bin/sh -c 'if [ ! -f "$COMPOSER_BIN" ]; then
-        /bin/echo "Downloading Composer..." >> $LOGFILE &&
-        cd /home/quickerf &&
-        /usr/bin/curl -sS https://getcomposer.org/installer -o composer-setup.php &&
-        ea-php84 composer-setup.php --quiet &&
-        rm composer-setup.php &&
-        /bin/echo "Composer installed successfully" >> $LOGFILE;
-      fi'
+        if [ -e "$DEPLOYPATH/public/build" ] && [ ! -e "$DOCROOT/build" ] && [ ! -L "$DOCROOT/build" ]; then
+          ln -sfn "$DEPLOYPATH/public/build" "$DOCROOT/build"
+        fi
 
-    # Install PHP dependencies without running scripts (prevents cache errors)
-    - /bin/echo "Installing PHP dependencies..." >> $LOGFILE
-    - /bin/sh -c 'cd "$DEPLOYPATH" && ea-php84 "$COMPOSER_BIN" install --no-dev --no-scripts --optimize-autoloader >> "$LOGFILE" 2>&1'
+        echo "Docroot provisioned: $DOCROOT" >> "$LOGFILE"
+      done
 
-    # Remove test files to prevent PHPUnit dependency errors during artisan commands
-    - /bin/echo "Removing test files..." >> $LOGFILE
-    - /bin/sh -c 'rm -rf "$DEPLOYPATH/app/Modules/"*/Tests "$DEPLOYPATH/tests"' >> $LOGFILE 2>&1
+    # ── 7. Finish + rotate deploy logs (keep last 5 per env) ─────────
+    - /bin/sh -c 'echo "===== Deployment finished at $(date) =====" >> "$LOGFILE"'
+    - /bin/sh -c 'ls -1t "$LOGDIR"/deploy_${DEPLOY_ENV}_*.log 2>/dev/null | /usr/bin/tail -n +6 | /usr/bin/xargs -r /bin/rm -- 2>/dev/null || true'
 
-    # Run database migrations first (creates cache table needed by CACHE_STORE=database)
-    - /bin/echo "Running database migrations..." >> $LOGFILE
-    - /bin/sh -c 'ea-php84 "$DEPLOYPATH/artisan" migrate --force >> "$LOGFILE" 2>&1'
-
-    # Run Artisan post-deploy tasks (safe now that cache table exists)
-    - /bin/echo "Running Artisan post-deploy tasks..." >> $LOGFILE
-    - /bin/sh -c 'cd "$DEPLOYPATH" && ea-php84 artisan config:clear >> "$LOGFILE" 2>&1'
-    - /bin/sh -c 'cd "$DEPLOYPATH" && ea-php84 artisan cache:clear >> "$LOGFILE" 2>&1'
-    - /bin/sh -c 'cd "$DEPLOYPATH" && ea-php84 artisan package:discover >> "$LOGFILE" 2>&1'
-    # - /bin/sh -c 'cd "$DEPLOYPATH" && ea-php84 artisan config:cache >> "$LOGFILE" 2>&1'
-
-    # Graceful route & view caching - try but don't fail
-    - /bin/echo "Attempting route cache..." >> $LOGFILE
-    # - /bin/sh -c 'cd "$DEPLOYPATH" && ea-php84 artisan route:cache >> "$LOGFILE" 2>&1' || /bin/echo "Route caching skipped (normal for multi-tenant)" >> $LOGFILE
-    # - /bin/sh -c 'cd "$DEPLOYPATH" && ea-php84 artisan view:cache >> "$LOGFILE" 2>&1'
-
-    # Seed
-    - /bin/sh -c 'ea-php84 "$DEPLOYPATH/artisan" db:seed --force >> "$LOGFILE" 2>&1'
-
-    # Final cache cleanup
-    - /bin/echo "Clearing caches..." >> $LOGFILE
-    - /bin/sh -c 'ea-php84 "$DEPLOYPATH/artisan" optimize:clear >> "$LOGFILE" 2>&1'
-
-    # Optimize again
-    # - /bin/sh -c 'ea-php84 "$DEPLOYPATH/artisan" optimize >> "$LOGFILE" 2>&1'
-
-    # End log
-    - /bin/echo "===== Deployment finished at $(date) =====" >> $LOGFILE
-
-    # Rotate logs - keep only last 5
-    - /bin/ls -1t $LOGDIR/deploy_*.log | /usr/bin/tail -n +6 | /bin/xargs -r /bin/rm --
-
-#* * * * * cd /home/quickerf/quick_hr && php artisan queue:work --once --stop-when-empty --sleep=3 --tries=1 >> storage/logs/worker.log 2>&1
-#/home/quickerf/quick_hr/worker.sh >> /dev/null 2>&1
+# ══════════════════════════════════════════════════════════════════════
+# cPanel → Cron Jobs (add manually)
+#
+# Production queue worker (every minute):
+#   * * * * * /home/quickerf/widelyhr/worker.sh >> /dev/null 2>&1
+# Production scheduler (weekly demo reset etc.):
+#   * * * * * cd /home/quickerf/widelyhr && /opt/cpanel/ea-php84/root/usr/bin/php artisan schedule:run >> /dev/null 2>&1
+#
+# Staging queue worker (every minute):
+#   * * * * * /home/quickerf/widelyhr_staging/worker.sh >> /dev/null 2>&1
+# Staging scheduler:
+#   * * * * * cd /home/quickerf/widelyhr_staging && /opt/cpanel/ea-php84/root/usr/bin/php artisan schedule:run >> /dev/null 2>&1
+# ══════════════════════════════════════════════════════════════════════

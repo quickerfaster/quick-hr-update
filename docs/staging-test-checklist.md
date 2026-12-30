@@ -39,6 +39,13 @@ TENANCY_DATABASE_PREFIX=widelyh_
 - Register the full cPanel database names (e.g. `widelyh_client_001` or `widelyh_db-001`) via `/system/database-pool`; hyphens are accepted.
 - See `docs/project/cpanel-deployment-readiness.md`.
 
+**Session 6 (direct-clone deploy) — per environment:**
+- cPanel → **Git Version Control**: clone the repo directly into `/home/quickerf/widelyhr_staging` (branch `feature/multitenancy` for now) and, only after staging passes, `/home/quickerf/widelyhr` (branch `main`).
+- Create `.env` in the app folder from `deploy/env.staging.example` / `deploy/env.production.example` — leave `APP_KEY` blank (deploy runs `key:generate`); fill `DB_PASSWORD`, `PRODUCTION_ADMIN_*`, SMTP.
+- Add cPanel **Cron Jobs**: queue worker + scheduler for each environment (commands at the bottom of `.cpanel.yml`).
+- Deploy. `.cpanel.yml` runs in place: composer install (temporarily switching the local path repo to GitHub VCS on `feature/multitenancy`), migrations, `ProductionSeeder`, cache clears, tenant model-config cache clear, `queue:restart`, and docroot provisioning (`index.php`, `.htaccess` rewrite rules, `storage`/asset symlinks).
+- Deploy logs: `/home/quickerf/deploy_logs/deploy_{staging|production}_*.log`.
+
 **Verify:**
 ```bash
 # If you can access the server via cPanel file manager or a PHP script:

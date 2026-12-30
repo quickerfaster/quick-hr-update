@@ -155,24 +155,122 @@ enabled) → `/payroll/dashboard`; default → `/hr/my-portal`.
 
 ---
 
-## 4. Intentionally deferred (deployment config & hardening)
+## 4. Remaining hardening (updated after Session 6)
 
-These were **not** changed in this task (`.cpanel.yml` left for now):
+The Session 6 direct-clone deploy pipeline (§5–§8) resolved the deploy-config
+items that were originally deferred here:
 
-1. **Deploy branch** — `.cpanel.yml` pulls `origin main` while work is on
-   `feature/multitenancy`.
-2. **Post-deploy tasks** — add `php scripts/clear-tenant-model-config-cache.php`
-   after `migrate --force` (tenant DB cache holds Data configs) and
-   `php artisan queue:restart`.
-3. **Public debug routes** — `/clear-cache` and `/debug/attendance-pipeline` in
-   `routes/web.php` should be removed/gated before production.
-4. **`db:seed --force` on each deploy** — review `DatabaseSeeder` (default
-   accounts in `UserSeeder`, auto-discovered module seeders incl. test/demo data
-   seeders) so production doesn't get test data or known credentials.
-5. **Passkeys** — `config/fortify.php` passkeys use `APP_URL` host as
-   `relying_party_id`; they won't work on tenant subdomains unless disabled or
-   configured per host.
-6. **`worker.sh`** — `PROJECT_DIR` currently points at the staging path
-   (`/home/quickerf/agriwatts-demo`); set the production path and restart the
-   worker on deploy.
-7. **Wildcard DNS + SSL** for tenant subdomains (see §2).
+| Item | Status |
+|------|--------|
+| Deploy branch (`main` vs `feature/multitenancy`) | ✅ `.cpanel.yml` is env-aware by folder path; staging clones `feature/multitenancy`, production clones `main` after staging sign-off |
+| Post-deploy tasks (tenant cache clear, `queue:restart`) | ✅ Added to `.cpanel.yml` |
+| Full `db:seed --force` on every deploy | ✅ Replaced with `ProductionSeeder` (roles, permissions, env-driven super_admin; no default accounts/demo/test seeders) |
+| `worker.sh` hard-coded path | ✅ Script-relative `PROJECT_DIR` |
+| Public debug routes `/clear-cache`, `/debug/attendance-pipeline` | ❌ Still open — remove/gate before production |
+| Passkeys on tenant subdomains (`relying_party_id` = APP_URL host) | ❌ Still open — disable or configure per host |
+| Wildcard DNS + SSL for `*.widelyhr.com` | ❌ Still open (infrastructure) |
+| PHP limits (`memory_limit=128M`, `upload_max_filesize=2M`) | ❌ Raise in cPanel → MultiPHP INI Editor for the new domains |
+| Temporary `inspect.php` uploaded to docroot | ❌ Delete from the server |
+
+---
+
+## 5. Actual cPanel layout (inspected 2026-12-30)
+
+| Item | Value |
+|------|-------|
+| OS user / PHP | `quickerf` · PHP 8.4.29 (LiteSpeed) · required extensions loaded · `disable_functions` none |
+| PHP limits | `memory_limit=128M`, `upload_max_filesize=2M` — raise via MultiPHP INI Editor |
+| Production app folder | `/home/quickerf/widelyhr` (direct git clone, branch `main`) |
+| Staging app folder | `/home/quickerf/widelyhr_staging` (direct git clone, branch `feature/multitenancy` until merged) |
+| Demo app folder | `/home/quickerf/widelyhr_demo` — **unused**; `demo.widelyhr.com` boots the production app |
+| Central DB | `quickerf_widelyhr` |
+| Demo DB | `quickerf_widelyhr_demo` |
+| Staging DB | `quickerf_widelyhr_staging` |
+| DB user | `quickerf_central_user` (access to all three DBs verified) |
+| Production docroots | `/home/quickerf/public_html/widelyhr.com`, `.../_wildcard_.widelyhr.com`, `.../demo.widelyhr.com` |
+| Staging docroot | `/home/quickerf/public_html/staging.widelyhr.com` (+ `.../_wildcard_.staging.widelyhr.com` if created) |
+| Docroot state (before first deploy) | Only cPanel `.htaccess` (PHP handler/ini — no rewrite rules), `.user.ini`, `php.ini`; **no `index.php`**, no `storage`/`downloads`/`build` links |
+| Repo layout | Direct clone: repository checkout **is** the app folder (no REPOPATH/copy step) |
+
+---
+
+## 6. Direct-clone deploy pipeline (`.cpanel.yml`)
+
+`.cpanel.yml` detects the environment from the app folder path
+(`*/widelyhr_staging` → staging; anything else → production), writes a
+timestamped log to `/home/quickerf/deploy_logs/deploy_{env}_*.log`, and runs:
+
+1. **Sanity checks** — `.env` and `artisan` present, logs git HEAD/status + PHP version, `chmod +x worker.sh`.
+2. **Composer install** — if `composer.json` uses the local dev path repository (`C:/Projects/Laravel/ui-library`, as on `feature/multitenancy`), it temporarily switches the repository to the GitHub VCS repo (`https://github.com/quickerfaster/ui-library`, `dev-main`), runs `composer update quicker-faster/ui-library`, then `composer install --no-dev --no-scripts --optimize-autoloader`, and restores the tracked `composer.json` / `composer.lock`.  (`main` already uses the GitHub VCS repo, so the swap is skipped there.)
+3. **APP_KEY** — `artisan key:generate --force` when `APP_KEY=base64:...` is missing in `.env`.
+4. **Storage skeleton** — `storage/framework/{cache/data,sessions,views}`, `storage/logs`, `bootstrap/cache`, uploads/documents folders.
+5. **Migrations** — `artisan migrate --force` (creates all tables incl. `company_onboarding_tasks`).
+6. **Safe central seed** — `artisan db:seed --class=ProductionSeeder --force`: model permission names, core/platform roles, and one `super_admin` from `PRODUCTION_ADMIN_NAME/EMAIL/PASSWORD`. Never runs `UserSeeder`, demo/test seeders.
+7. **Caches & queues** — `config:clear`, `cache:clear`, `package:discover`, `optimize:clear`, `scripts/clear-tenant-model-config-cache.php`, `queue:restart`.
+8. **Document roots** — for each env docroot: copy the production/staging wrapper `index.php`, append the Laravel rewrite block to `.htaccess` once (after cPanel's PHP handler block), symlink `storage → $DEPLOYPATH/storage/app/public`, symlink `downloads`, `images`, `favicon.ico`, `robots.txt` (and `build` if present).
+9. **Log rotation** — keeps the last 5 deploy logs per env.
+
+### Files
+
+| File | Purpose |
+|------|---------|
+| `.cpanel.yml` | Direct-clone pipeline above; cron commands documented at the bottom |
+| `worker.sh` | Script-relative `PROJECT_DIR` — works from whichever app folder it is deployed in |
+| `deploy/docroot/index.production.php` | Docroot wrapper → `/home/quickerf/widelyhr` |
+| `deploy/docroot/index.staging.php` | Docroot wrapper → `/home/quickerf/widelyhr_staging` |
+| `deploy/docroot/htaccess-laravel.conf` | Laravel front-controller rewrite block (appended to docroot `.htaccess`) |
+| `deploy/env.production.example` | Production `.env` template (fill placeholders, copy to `/home/quickerf/widelyhr/.env`) |
+| `deploy/env.staging.example` | Staging `.env` template (demo disabled) |
+| `database/seeders/ProductionSeeder.php` | Safe central seeder (roles, permissions, env-driven super_admin) |
+| `scripts/clear-tenant-model-config-cache.php` | Clears `model_config_*` from every tenant DB cache |
+
+Guards added with the pipeline:
+- `2026_12_19_114731_seed_database_pool.php` skips seeding when `TENANCY_DATABASE_PREFIX` is set (cPanel pool DBs are created in cPanel and added via `/system/database-pool`).
+- `routes/console.php` + `ResetDemoDatabase::handle()` skip demo reset when `TENANCY_DEMO_SUBDOMAIN` / `TENANCY_DEMO_DATABASE` are empty (staging).
+- `composer.json` `exclude-from-classmap` excludes `/tests/` and `/app/Modules/*/Tests/` (composer `--no-dev` never autoloads PHPUnit test classes; tracked test files stay intact in the direct clone).
+
+---
+
+## 7. First-deploy steps
+
+### Staging first (production stays untouched until staging passes)
+
+1. **cPanel → Git Version Control**: clone `https://github.com/quickerfaster/quick-hr-update.git` into `/home/quickerf/widelyhr_staging` on branch `feature/multitenancy` (create/checkout the branch in cPanel).
+2. Create `/home/quickerf/widelyhr_staging/.env` from `deploy/env.staging.example` (fill `DB_PASSWORD`, `PRODUCTION_ADMIN_*`; leave `APP_KEY` blank — deploy generates it; demo is disabled).
+3. **cPanel → Cron Jobs**: add the staging worker + staging scheduler (commands at the bottom of `.cpanel.yml`).
+4. **Deploy** the commit (cPanel Git Version Control → Deploy HEAD Commit / push auto-deploy if configured).
+5. Check `/home/quickerf/deploy_logs/deploy_staging_*.log` for exit codes (composer install, migrate, seed, docroot provisioning).
+6. Visit `https://staging.widelyhr.com` — login page/landing loads; log in with the `PRODUCTION_ADMIN_*` account; verify admin dashboard, onboarding checklist, and the staging checklist (`docs/staging-test-checklist.md`).
+7. Staging tenant subdomains only: create a staging wildcard subdomain docroot (`_wildcard_.staging.widelyhr.com`); `.cpanel.yml` will provision it automatically on the next deploy.
+
+### Production (only after staging sign-off)
+
+1. **Merge `feature/multitenancy` → `main`** — keep `main`'s `composer.json` on the **GitHub VCS** repository (do NOT commit `C:/Projects/Laravel/ui-library` to `main`). `.cpanel.yml` takes the new direct-clone version.
+2. **cPanel → Git Version Control**: clone the repo into `/home/quickerf/widelyhr` on branch `main`.
+3. Create `/home/quickerf/widelyhr/.env` from `deploy/env.production.example` (fill `DB_PASSWORD`, `PRODUCTION_ADMIN_*`, SMTP; change `TENANCY_DEMO_ACCESS_PASSWORD`; leave `APP_KEY` blank).
+4. Add production cron jobs (worker + scheduler).
+5. Deploy. The script migrates `quickerf_widelyhr`, runs `ProductionSeeder`, and provisions the three production docroots (`widelyhr.com`, `_wildcard_.widelyhr.com`, `demo.widelyhr.com`).
+6. Seed the demo DB: from `/system/database-pool` click **Reset Demo Database** (runs `ResetDemoDatabase` via the queue) — it migrates + seeds `quickerf_widelyhr_demo` (requires `TENANCY_DEMO_SUBDOMAIN=demo`, `TENANCY_DEMO_DATABASE=quickerf_widelyhr_demo` and a running worker).
+7. Tenant pool: create pool DBs in cPanel (type `client_001` etc. — cPanel prepends `quickerf_`), then register the full names (`quickerf_client_001`) via `/system/database-pool`.
+8. Run the staging checklist Steps 13–14 against production.
+
+### cPanel Cron Jobs
+
+```cron
+* * * * * /home/quickerf/widelyhr/worker.sh >> /dev/null 2>&1
+* * * * * cd /home/quickerf/widelyhr && /opt/cpanel/ea-php84/root/usr/bin/php artisan schedule:run >> /dev/null 2>&1
+* * * * * /home/quickerf/widelyhr_staging/worker.sh >> /dev/null 2>&1
+* * * * * cd /home/quickerf/widelyhr_staging && /opt/cpanel/ea-php84/root/usr/bin/php artisan schedule:run >> /dev/null 2>&1
+```
+
+---
+
+## 8. Remaining manual items before go-live
+
+1. Delete `inspect.php` from `/home/quickerf/public_html/widelyhr.com/` (uploaded for diagnostics).
+2. Raise PHP limits in cPanel → MultiPHP INI Editor for the new domains (`memory_limit` ≥ 256M, `upload_max_filesize` ≥ 20M, `post_max_size` ≥ 25M).
+3. Remove/gate `/clear-cache` and `/debug/attendance-pipeline` in `routes/web.php` before production.
+4. Rotate the demo credentials (`TENANCY_DEMO_ACCESS_PASSWORD`, demo user password) before go-live.
+5. Decide passkeys on tenant subdomains (disable or configure `relying_party_id`/allowed origins per host).
+6. Wildcard DNS + TLS for `*.widelyhr.com` (and `*.staging.widelyhr.com` if staging tenant subdomains are used).
+7. Do NOT deploy `main` to `/home/quickerf/widelyhr` until the staging branch passes the checklist.

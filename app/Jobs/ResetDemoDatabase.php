@@ -34,6 +34,14 @@ class ResetDemoDatabase implements ShouldQueue
     {
         $database = config('tenancy.demo_database', 'client_demo');
 
+        // Demo disabled for this deployment (e.g. staging with no demo DB):
+        // never fall back to a default database name that might exist.
+        if (! config('tenancy.demo_subdomain') || ! $database) {
+            Log::info('Demo reset skipped — demo environment is disabled for this deployment');
+
+            return;
+        }
+
         Log::info('Resetting demo database', ['database' => $database]);
 
         // 0. Ensure the physical database exists (idempotent).

@@ -9,11 +9,17 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // ── Shared Demo Environment ──────────────────────────────────────
-// Reset the demo database (client_demo) weekly — Sunday 03:00 WAT.
+// Reset the demo database weekly — Sunday 03:00 WAT.
 // Drops all tables, re-runs migrations, and re-seeds realistic data
 // so demo.widelyhr.com always shows a clean, populated environment.
-Schedule::job(new \App\Jobs\ResetDemoDatabase())
-    ->weekly()
-    ->sundays()
-    ->at('03:00')
-    ->withoutOverlapping();
+//
+// Skipped when the demo environment is disabled (staging): when
+// TENANCY_DEMO_SUBDOMAIN / TENANCY_DEMO_DATABASE are empty this block
+// registers nothing, so staging can never reset production's demo DB.
+if (config('tenancy.demo_subdomain') && config('tenancy.demo_database')) {
+    Schedule::job(new \App\Jobs\ResetDemoDatabase())
+        ->weekly()
+        ->sundays()
+        ->at('03:00')
+        ->withoutOverlapping();
+}

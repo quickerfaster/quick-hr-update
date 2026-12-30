@@ -1,5 +1,14 @@
 # Storage & File Upload Deployment (cPanel)
 
+> **Update (2026-12-30) — new WidelyHR layout:** the old `agriwatts`/`quick_hr`
+> paths below are legacy. The current cPanel deployment uses `/home/quickerf/widelyhr`
+> (production) and `/home/quickerf/widelyhr_staging` (staging) with separate
+> docroots under `public_html/{widelyhr.com,_wildcard_.widelyhr.com,demo.widelyhr.com,staging.widelyhr.com}`.
+> `.cpanel.yml` (direct-clone) now creates `$DOCROOT/storage → $DEPLOYPATH/storage/app/public`
+> plus `downloads`/`images`/`favicon.ico`/`robots.txt` symlinks automatically.
+> See `docs/project/cpanel-deployment-readiness.md` §6–§7. The scripts in
+> `scripts/` are kept as legacy diagnostics.
+
 ## Problem
 On the live server, uploaded document links rendered but returned no file. Root cause: the `storage/app/public` directory structure and the document-root `storage` symlink were missing.
 

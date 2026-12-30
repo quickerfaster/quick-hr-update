@@ -1,0 +1,281 @@
+<?php
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Tests the cPanel direct-clone deployment configuration:
+ *   - .cpanel.yml (env-aware paths, safe pipeline, docroot provisioning,
+ *     local-path composer handling for feature branches),
+ *   - worker.sh (script-relative project dir),
+ *   - deploy/docroot templates (production/staging index.php + rewrite rules),
+ *   - deploy/env.*.example (quickerf_ databases, tenancy values, staging demo off),
+ *   - Database\Seeders\ProductionSeeder (safe central seeding),
+ *   - composer.json classmap exclusions for tests,
+ *   - pool auto-seed prefix guard + demo reset guards.
+ *
+ * Structure/content checks only — no Laravel boot.
+ */
+class DeploymentConfigTest extends TestCase
+{
+    // =================================================================
+    // .cpanel.yml
+    // =================================================================
+
+    #[Test]
+    public function cpanel_yml_uses_direct_clone_paths()
+    {
+        $yml = $this->read('.cpanel.yml');
+
+        $this->assertStringContainsString('export DEPLOYPATH="$(pwd)"', $yml);
+        $this->assertStringContainsString('/home/quickerf/widelyhr_staging', $yml);
+        $this->assertStringContainsString('/home/quickerf/public_html/widelyhr.com', $yml);
+        $this->assertStringContainsString('/home/quickerf/public_html/_wildcard_.widelyhr.com', $yml);
+        $this->assertStringContainsString('/home/quickerf/public_html/demo.widelyhr.com', $yml);
+        $this->assertStringContainsString('/home/quickerf/public_html/staging.widelyhr.com', $yml);
+
+        // Old separate-repo/copy pipeline is gone.
+        $this->assertStringNotContainsString('REPOPATH', $yml);
+        $this->assertStringNotContainsString('/home/quickerf/quick_hr', $yml);
+        $this->assertStringNotContainsString('agriwatts', $yml);
+        $this->assertStringNotContainsString('git pull', $yml);
+    }
+
+    #[Test]
+    public function cpanel_yml_runs_the_safe_deploy_pipeline()
+    {
+        $yml = $this->read('.cpanel.yml');
+
+        $this->assertStringContainsString('artisan migrate --force', $yml);
+        $this->assertStringContainsString('db:seed --class=ProductionSeeder --force', $yml);
+        $this->assertStringContainsString('scripts/clear-tenant-model-config-cache.php', $yml);
+        $this->assertStringContainsString('artisan queue:restart', $yml);
+        $this->assertStringContainsString('artisan optimize:clear', $yml);
+        $this->assertStringContainsString('artisan package:discover', $yml);
+        $this->assertStringContainsString('artisan key:generate --force', $yml);
+
+        // Never run the full dev seeder (default accounts + demo/test data).
+        $this->assertStringNotContainsString('db:seed --force', $yml);
+        $this->assertStringNotContainsString('UserSeeder', $yml);
+        $this->assertStringNotContainsString('DemoDataSeeder', $yml);
+
+        // Never delete tracked test files in direct-clone mode.
+        $this->assertStringNotContainsString('rm -rf "$DEPLOYPATH/app/Modules/"*/Tests', $yml);
+        $this->assertStringNotContainsString('rm -rf "$DEPLOYPATH/tests"', $yml);
+    }
+
+    #[Test]
+    public function cpanel_yml_provisions_document_roots()
+    {
+        $yml = $this->read('.cpanel.yml');
+
+        $this->assertStringContainsString('deploy/docroot/index.production.php', $yml);
+        $this->assertStringContainsString('deploy/docroot/index.staging.php', $yml);
+        $this->assertStringContainsString('deploy/docroot/htaccess-laravel.conf', $yml);
+        $this->assertStringContainsString('BEGIN WidelyHR Laravel', $yml);
+        $this->assertStringContainsString('ln -sfn "$DEPLOYPATH/storage/app/public" "$DOCROOT/storage"', $yml);
+        $this->assertStringContainsString('for item in downloads images favicon.ico robots.txt', $yml);
+    }
+
+    #[Test]
+    public function cpanel_yml_handles_local_path_repo_for_server_composer_install()
+    {
+        $yml = $this->read('.cpanel.yml');
+
+        $this->assertStringContainsString('"type": "path"', $yml);
+        $this->assertStringContainsString('https://github.com/quickerfaster/ui-library', $yml);
+        $this->assertStringContainsString('"dev-main"', $yml);
+        $this->assertStringContainsString('update quicker-faster/ui-library', $yml);
+        $this->assertStringContainsString('composer.json.deploy-bak', $yml);
+        $this->assertStringContainsString('mv -f composer.json.deploy-bak composer.json', $yml);
+        $this->assertStringContainsString('install --no-dev --no-scripts --optimize-autoloader', $yml);
+    }
+
+    // =================================================================
+    // worker.sh
+    // =================================================================
+
+    #[Test]
+    public function worker_sh_resolves_project_dir_from_script_location()
+    {
+        $worker = $this->read('worker.sh');
+
+        $this->assertStringContainsString('PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"', $worker);
+        $this->assertStringNotContainsString('/home/quickerf/agriwatts-demo', $worker);
+        $this->assertStringNotContainsString('/home/quickerf/quick_hr', $worker);
+        $this->assertStringContainsString('/home/quickerf/widelyhr/worker.sh', $worker);
+        $this->assertStringContainsString('/home/quickerf/widelyhr_staging/worker.sh', $worker);
+    }
+
+    // =================================================================
+    // Docroot templates
+    // =================================================================
+
+    #[Test]
+    public function docroot_templates_exist_and_point_to_the_right_app_folders()
+    {
+        $prod = $this->read('deploy/docroot/index.production.php');
+        $staging = $this->read('deploy/docroot/index.staging.php');
+        $htaccess = $this->read('deploy/docroot/htaccess-laravel.conf');
+
+        $this->assertStringContainsString("'/widelyhr'", $prod);
+        $this->assertStringContainsString('handleRequest(Request::capture())', $prod);
+        $this->assertStringContainsString('$appPath . \'/vendor/autoload.php\'', $prod);
+        $this->assertStringNotContainsString('quick_hr', $prod);
+
+        $this->assertStringContainsString("'/widelyhr_staging'", $staging);
+        $this->assertStringContainsString('handleRequest(Request::capture())', $staging);
+
+        $this->assertStringContainsString('BEGIN WidelyHR Laravel', $htaccess);
+        $this->assertStringContainsString('RewriteEngine On', $htaccess);
+        $this->assertStringContainsString('RewriteRule ^ index.php [L]', $htaccess);
+        $this->assertStringContainsString('END WidelyHR Laravel', $htaccess);
+    }
+
+    // =================================================================
+    // Env examples
+    // =================================================================
+
+    #[Test]
+    public function production_env_example_matches_cpanel_layout()
+    {
+        $env = $this->read('deploy/env.production.example');
+
+        $this->assertStringContainsString('APP_ENV=production', $env);
+        $this->assertStringContainsString('APP_URL=https://widelyhr.com', $env);
+        $this->assertStringContainsString('DB_DATABASE=quickerf_widelyhr', $env);
+        $this->assertStringContainsString('DB_USERNAME=quickerf_central_user', $env);
+        $this->assertStringContainsString('DB_QUEUE_CONNECTION=central', $env);
+        $this->assertStringContainsString('TENANCY_APP_DOMAIN=widelyhr.com', $env);
+        $this->assertStringContainsString('TENANCY_CENTRAL_DOMAINS="widelyhr.com,www.widelyhr.com"', $env);
+        $this->assertStringContainsString('TENANCY_DEMO_SUBDOMAIN=demo', $env);
+        $this->assertStringContainsString('TENANCY_DEMO_DATABASE=quickerf_widelyhr_demo', $env);
+        $this->assertStringContainsString('TENANCY_DATABASE_PREFIX=quickerf_', $env);
+        $this->assertStringContainsString('PRODUCTION_ADMIN_EMAIL=', $env);
+        $this->assertStringContainsString('PRODUCTION_ADMIN_PASSWORD=', $env);
+    }
+
+    #[Test]
+    public function staging_env_example_matches_cpanel_layout_and_disables_demo()
+    {
+        $env = $this->read('deploy/env.staging.example');
+
+        $this->assertStringContainsString('APP_ENV=staging', $env);
+        $this->assertStringContainsString('APP_URL=https://staging.widelyhr.com', $env);
+        $this->assertStringContainsString('DB_DATABASE=quickerf_widelyhr_staging', $env);
+        $this->assertStringContainsString('DB_USERNAME=quickerf_central_user', $env);
+        $this->assertStringContainsString('TENANCY_APP_DOMAIN=staging.widelyhr.com', $env);
+        $this->assertStringContainsString('TENANCY_CENTRAL_DOMAINS="staging.widelyhr.com"', $env);
+        $this->assertStringContainsString('TENANCY_DATABASE_PREFIX=quickerf_', $env);
+        $this->assertStringContainsString('PRODUCTION_ADMIN_EMAIL=', $env);
+
+        // Demo is disabled on staging (no staging demo DB yet): empty values.
+        $this->assertMatchesRegularExpression('/^TENANCY_DEMO_SUBDOMAIN=\s*$/m', $env);
+        $this->assertMatchesRegularExpression('/^TENANCY_DEMO_DATABASE=\s*$/m', $env);
+        // Must never point staging at production's demo database.
+        $this->assertStringNotContainsString('quickerf_widelyhr_demo', $env);
+    }
+
+    // =================================================================
+    // ProductionSeeder
+    // =================================================================
+
+    #[Test]
+    public function production_seeder_is_safe_and_env_driven()
+    {
+        $path = $this->basePath() . '/database/seeders/ProductionSeeder.php';
+        $this->assertFileExists($path);
+
+        $content = file_get_contents($path);
+
+        $this->assertStringContainsString('class ProductionSeeder', $content);
+        $this->assertStringContainsString('AccessControlPermissionSeeder::class', $content);
+        $this->assertStringContainsString('RoleSeeder::class', $content);
+        $this->assertStringContainsString('PRODUCTION_ADMIN_EMAIL', $content);
+        $this->assertStringContainsString('PRODUCTION_ADMIN_PASSWORD', $content);
+        $this->assertStringContainsString("'super_admin'", $content);
+        $this->assertStringContainsString('firstOrCreate', $content);
+
+        // Must not run the default/dev seeders that create known accounts or test data.
+        $this->assertStringNotContainsString('UserSeeder::class', $content);
+        $this->assertStringNotContainsString('DemoDataSeeder::class', $content);
+        $this->assertStringNotContainsString('MultiCompanyPayrollTestDataSeeder::class', $content);
+        $this->assertStringNotContainsString('EssTestDataSeeder::class', $content);
+        $this->assertStringNotContainsString('DatabaseSeeder::class', $content);
+    }
+
+    // =================================================================
+    // composer.json + guards
+    // =================================================================
+
+    #[Test]
+    public function composer_json_excludes_tests_from_optimized_classmap()
+    {
+        $raw = $this->read('composer.json');
+        $json = json_decode($raw, true);
+
+        $this->assertIsArray($json, 'composer.json must be valid JSON');
+
+        $excluded = $json['autoload']['exclude-from-classmap'] ?? [];
+
+        $this->assertContains('/tests/', $excluded);
+        $this->assertContains('/app/Modules/*/Tests/', $excluded);
+    }
+
+    #[Test]
+    public function pool_auto_seed_is_skipped_when_database_prefix_is_set()
+    {
+        $content = $this->read('database/migrations/2026_12_19_114731_seed_database_pool.php');
+
+        $this->assertStringContainsString("config('tenancy.database_prefix'", $content);
+        $this->assertStringContainsString('return;', $content);
+
+        // The prefix guard must run before the seeded names list.
+        $guardPos = strpos($content, "config('tenancy.database_prefix'");
+        $dataPos = strpos($content, '$databases = [');
+
+        $this->assertNotFalse($guardPos);
+        $this->assertNotFalse($dataPos);
+        $this->assertLessThan($dataPos, $guardPos);
+    }
+
+    #[Test]
+    public function demo_reset_is_guarded_when_demo_is_disabled()
+    {
+        $console = $this->read('routes/console.php');
+        $job = $this->read('app/Jobs/ResetDemoDatabase.php');
+
+        $this->assertStringContainsString("if (config('tenancy.demo_subdomain') && config('tenancy.demo_database'))", $console);
+        $this->assertStringContainsString('ResetDemoDatabase', $console);
+        $this->assertStringContainsString('->weekly()', $console);
+
+        $this->assertStringContainsString("if (! config('tenancy.demo_subdomain') || ! \$database)", $job);
+        $this->assertStringContainsString('demo environment is disabled', $job);
+        $this->assertStringContainsString('dropAllTables', $job);
+    }
+
+    #[Test]
+    public function env_example_documents_tenancy_and_production_seeder_keys()
+    {
+        $env = $this->read('.env.example');
+
+        $this->assertStringContainsString('TENANCY_APP_DOMAIN=', $env);
+        $this->assertStringContainsString('TENANCY_DATABASE_PREFIX=', $env);
+        $this->assertStringContainsString('PRODUCTION_ADMIN_EMAIL=', $env);
+    }
+
+    private function basePath(): string
+    {
+        return dirname(__DIR__, 2);
+    }
+
+    private function read(string $relativePath): string
+    {
+        $path = $this->basePath() . '/' . $relativePath;
+        $this->assertFileExists($path);
+
+        return file_get_contents($path);
+    }
+}

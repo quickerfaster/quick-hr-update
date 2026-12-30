@@ -39,7 +39,7 @@ if (preg_match("#__DIR__\s*\.\s*'([^']+)vendor/autoload\.php'#", $indexContent, 
     echo '<p>Laravel base (from index.php): <code>' . $laravelBase . '</code></p>';
 } else {
     // Fallback: try common patterns
-    $laravelBase = dirname($docRoot) . '/quick_hr'; // /home/quickerf/quick_hr
+    $laravelBase = dirname($docRoot) . '/widelyhr'; // /home/quickerf/widelyhr
     echo '<p class="warn">⚠️ Could not auto-detect Laravel path from index.php.</p>';
     echo '<p>Guessed: <code>' . $laravelBase . '</code></p>';
 }

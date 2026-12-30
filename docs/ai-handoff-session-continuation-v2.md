@@ -4,6 +4,50 @@
 
 ---
 
+## Session 6 — cPanel Direct-Clone Deploy Pipeline (2026-12-30)
+
+> **Deployment files aligned with the actual cPanel account layout** (inspected
+> on-server via a temporary PHP script — no CLI). **Staging deploys
+> `feature/multitenancy` first; production (`main`) stays untouched until
+> staging passes.**
+
+### 6.1 Actual server facts (inspected)
+- App folders (empty before first deploy): `/home/quickerf/widelyhr` (production, branch `main`), `/home/quickerf/widelyhr_staging` (staging, branch `feature/multitenancy` for now). `/home/quickerf/widelyhr_demo` is unused — `demo.widelyhr.com` boots the production app.
+- DBs: `quickerf_widelyhr` (central prod), `quickerf_widelyhr_demo` (demo), `quickerf_widelyhr_staging` (central staging) — all 0 tables; DB user `quickerf_central_user` connects to all three (MySQL 8.0.46).
+- PHP 8.4.29 LiteSpeed; all required extensions; `disable_functions` none; **limits memory_limit=128M / upload_max_filesize=2M** (raise via MultiPHP INI Editor).
+- Docroots exist but are bare: only cPanel `.htaccess` (PHP handler/ini — no rewrite rules), `.user.ini`, `php.ini`; no `index.php`, no `storage`/`downloads`/`build` links:
+  - production: `/home/quickerf/public_html/widelyhr.com`, `_wildcard_.widelyhr.com`, `demo.widelyhr.com`
+  - staging: `/home/quickerf/public_html/staging.widelyhr.com` (no staging wildcard yet)
+- Old `REPOPATH` (`laravel_suites_repo`) does not exist on this account → direct-clone layout chosen.
+
+### 6.2 Implemented — direct-clone deploy
+- **`.cpanel.yml`** rewritten: env detected by folder path; logs to `/home/quickerf/deploy_logs/deploy_{env}_*.log`; sanity checks; composer install with temporary GitHub VCS swap when `composer.json` uses the local path repo (`C:/Projects/Laravel/ui-library`) then restores tracked files; `key:generate` if APP_KEY missing; storage skeleton; `migrate --force`; `db:seed --class=ProductionSeeder --force`; caches + `package:discover` + `optimize:clear` + `scripts/clear-tenant-model-config-cache.php` + `queue:restart`; docroot provisioning (wrapper `index.php`, Laravel rewrite block append, `storage`/`downloads`/`images`/`favicon.ico`/`robots.txt`/`build` symlinks); log rotation.
+- **`worker.sh`** — `PROJECT_DIR` script-relative; works for both env folders; cron comments updated.
+- **`deploy/docroot/`** — `index.production.php`, `index.staging.php`, `htaccess-laravel.conf`.
+- **`deploy/env.production.example`**, **`deploy/env.staging.example`** — cPanel env templates (`quickerf_*` DBs; staging demo disabled: empty `TENANCY_DEMO_SUBDOMAIN`/`TENANCY_DEMO_DATABASE`; `PRODUCTION_ADMIN_*`).
+- **`database/seeders/ProductionSeeder.php`** — safe central seed: AccessControlPermissionSeeder + RoleSeeder + one `super_admin` from env. Never runs `UserSeeder`/demo/test seeders.
+- **Guards** — `2026_12_19_114731_seed_database_pool.php` skips seeding when `TENANCY_DATABASE_PREFIX` is set; `routes/console.php` + `ResetDemoDatabase::handle()` skip demo reset when demo subdomain/database are empty; `composer.json` `exclude-from-classmap` excludes `/tests/` and `/app/Modules/*/Tests/`.
+- **Tests** — `tests/Unit/DeploymentConfigTest.php`.
+- **Docs** — `docs/project/cpanel-deployment-readiness.md` §4–§8 (actual layout, pipeline, first-deploy steps, cron jobs, remaining manual items).
+
+### 6.3 How to go live (order)
+1. **Staging**: cPanel Git Version Control clone → `/home/quickerf/widelyhr_staging` (branch `feature/multitenancy`) → create `.env` from `deploy/env.staging.example` → add staging cron (worker + scheduler) → deploy → review `/home/quickerf/deploy_logs/deploy_staging_*.log` → open `https://staging.widelyhr.com` → run `docs/staging-test-checklist.md`.
+2. **Production** (only after staging passes): merge `feature/multitenancy` → `main` (**keep main's `composer.json` on the GitHub VCS repo — do NOT commit `C:/Projects/Laravel/ui-library` to main**; `.cpanel.yml` takes the new version) → clone into `/home/quickerf/widelyhr` (branch `main`) → create `.env` from `deploy/env.production.example` → add prod cron → deploy → seed demo via `/system/database-pool` Reset Demo button → create/register pool DBs (`quickerf_client_001…`).
+
+### 6.4 Manual items still open
+- Delete `inspect.php` from `/home/quickerf/public_html/widelyhr.com/`; delete local `scripts/inspect-cpanel.php` (not committed).
+- Raise PHP `memory_limit`/`upload_max_filesize`/`post_max_size` in MultiPHP INI Editor.
+- Remove/gate `/clear-cache` + `/debug/attendance-pipeline` before production.
+- Rotate demo credentials; passkeys on tenant subdomains; wildcard DNS/TLS (`*.widelyhr.com`, staging wildcard if used).
+- Staging demo DB: staging has demo disabled; create `quickerf_widelyhr_staging_demo` if staging demo is wanted later.
+
+### 6.5 Commits (Session 6 — consuming app `feature/multitenancy`)
+- `9f45f43` — feat(deploy): direct-clone cPanel pipeline, docroot provisioning, ProductionSeeder + guards.
+- Note: `9f45f43` is **not yet** on `main`; staging must be verified first. When merging to `main`, keep `main`'s `composer.json` on the GitHub VCS repo (never commit `C:/Projects/Laravel/ui-library` into `main`).
+- Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (59 tests, 333 assertions)** onboarding/deploy suites.
+
+---
+
 ## Session 5 — cPanel Deployment Readiness (2026-12-29)
 
 > **DB naming for cPanel prefixed DBs + tenant subdomain homepage redirects.**

@@ -11,15 +11,12 @@
 
     "repositories": [
 
+
+
         {
-            "type": "path",
-            "url": "C:/Projects/Laravel/ui-library",
-            "options": {
-                "symlink": true
-            }
+            "type": "vcs",
+            "url": "https://github.com/quickerfaster/ui-library"
         }
-
-
 
 
     ],
@@ -49,7 +46,11 @@
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
-        }
+        },
+        "exclude-from-classmap": [
+            "/tests/",
+            "/app/Modules/*/Tests/"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

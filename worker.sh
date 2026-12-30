@@ -1,9 +1,13 @@
 #!/bin/bash
-### Staging ###
-PROJECT_DIR="/home/quickerf/agriwatts-demo"
-
-### Production ###
-# PROJECT_DIR="/home/quickerf/quick_hr"
+### cPanel queue worker — works from whichever app folder it is deployed in ###
+#
+# Cron (cPanel → Cron Jobs, every minute):
+#   Production: * * * * * /home/quickerf/widelyhr/worker.sh >> /dev/null 2>&1
+#   Staging:    * * * * * /home/quickerf/widelyhr_staging/worker.sh >> /dev/null 2>&1
+#
+# The project directory is resolved from this script's own location, so the
+# same committed worker.sh works for both environments.
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 LOCKFILE="$PROJECT_DIR/storage/framework/queue-worker.lock"
 # PHP_BIN: find the correct PHP binary for cPanel cron.
@@ -47,14 +51,14 @@ log() { echo "$(date '+%Y-%m-%d %H:%M:%S') - $*" >> "$LOG"; }
 # Rotate before writing
 rotate_log "$LOG"
 
-# Log which PHP binary and version is being used (diagnostic)
+# Log which PHP binary and version are being used (diagnostic)
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Using PHP: $PHP_BIN ($($PHP_BIN -v 2>&1 | head -1))" >> "$LOG"
 
 # Clean up stale lock file if the PID that created it no longer exists.
 # This prevents a crashed worker from blocking all subsequent cron runs.
 cleanup_stale_lock() {
     if [ -f "$LOCKFILE" ]; then
-        # flock doesn't store PID in the file, but we can check if it's truly locked.
+        # flock doesn't store PID in the file, so we can check if it's truly locked.
         # If flock -n succeeds on a test, the lock is stale.
         if flock -n "$LOCKFILE" -c "true" 2>/dev/null; then
             log "Removing stale lock file (no process holds it)"
@@ -96,7 +100,8 @@ cleanup_stale_lock
 ) 200>"$LOCKFILE"
 
 ###### Add cron jobs ######
-### running worker ###
-# * * * * * /home/quickerf/agriwatts-demo/worker.sh >> /dev/null 2>&1
+### running worker (production / staging) ###
+# * * * * * /home/quickerf/widelyhr/worker.sh >> /dev/null 2>&1
+# * * * * * /home/quickerf/widelyhr_staging/worker.sh >> /dev/null 2>&1
 ### cpanel's 2 minutes process restriction limit  test ###
 # * * * * * /usr/local/bin/php -r "sleep(120); echo 'done';" >> ~/sleep-test.log 2>&1
