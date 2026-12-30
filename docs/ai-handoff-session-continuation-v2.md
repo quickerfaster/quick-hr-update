@@ -21,7 +21,8 @@
 - Old `REPOPATH` (`laravel_suites_repo`) does not exist on this account → direct-clone layout chosen.
 
 ### 6.2 Implemented — direct-clone deploy
-- **`.cpanel.yml`** rewritten: env detected by folder path; logs to `/home/quickerf/deploy_logs/deploy_{env}_*.log`; sanity checks; composer install with temporary GitHub VCS swap when `composer.json` uses the local path repo (`C:/Projects/Laravel/ui-library`) then restores tracked files; `key:generate` if APP_KEY missing; storage skeleton; `migrate --force`; `db:seed --class=ProductionSeeder --force`; caches + `package:discover` + `optimize:clear` + `scripts/clear-tenant-model-config-cache.php` + `queue:restart`; docroot provisioning (wrapper `index.php`, Laravel rewrite block append, `storage`/`downloads`/`images`/`favicon.ico`/`robots.txt`/`build` symlinks); log rotation.
+- **`.cpanel.yml`** rewritten: env detected by folder path; logs to `/home/quickerf/deploy_logs/deploy_{env}_*.log`; sanity checks; composer install with temporary GitHub VCS swap when `composer.json` **or `composer.lock`** references the local path repo (`C:/Projects/Laravel/ui-library`) then restores tracked files; composer failure aborts before migrations; vendor guard before `migrate --force`; `key:generate` if APP_KEY missing; storage skeleton; `migrate --force`; `db:seed --class=ProductionSeeder --force`; caches + `package:discover` + `optimize:clear` + `scripts/clear-tenant-model-config-cache.php` + `queue:restart`; docroot provisioning (wrapper `index.php`, Laravel rewrite block append, `storage`/`downloads`/`images`/`favicon.ico`/`robots.txt`/`build` symlinks); log rotation.
+- **First staging deploy failure (fixed same day):** the deploy log failed at `composer install` because `composer.lock` (unlike `composer.json`) still resolved `quicker-faster/ui-library` from the local path repo (`PathDownloader: Source path "C:/Projects/Laravel/ui-library" is not found`). `composer.lock` was regenerated locally from the GitHub VCS repo and committed; `.cpanel.yml` now also checks the lock file and aborts the deploy on composer failure.
 - **`worker.sh`** — `PROJECT_DIR` script-relative; works for both env folders; cron comments updated.
 - **`deploy/docroot/`** — `index.production.php`, `index.staging.php`, `htaccess-laravel.conf`.
 - **`deploy/env.production.example`**, **`deploy/env.staging.example`** — cPanel env templates (`quickerf_*` DBs; staging demo disabled: empty `TENANCY_DEMO_SUBDOMAIN`/`TENANCY_DEMO_DATABASE`; `PRODUCTION_ADMIN_*`).
@@ -43,8 +44,10 @@
 
 ### 6.5 Commits (Session 6 — consuming app `feature/multitenancy`)
 - `464de89` — feat(deploy): direct-clone cPanel pipeline, docroot provisioning, ProductionSeeder + guards.
-- Note: `464de89` is **not yet** on `main`; staging must be verified first. When merging to `main`, keep `main`'s `composer.json` on the GitHub VCS repo (never commit `C:/Projects/Laravel/ui-library` into `main`).
-- Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (59 tests, 333 assertions)** onboarding/deploy suites.
+- `b1072af` — docs: correct session 6 commit hash in handoff.
+- Fix for first staging deploy (composer.lock VCS resolution + `.cpanel.yml` lock detection/abort + `DeploymentConfigTest` coverage): committed after the failed staging deploy.
+- Note: these are **not yet** on `main`; staging must be verified first. When merging to `main`, keep `main`'s `composer.json` **and `composer.lock`** on the GitHub VCS repo (never commit `C:/Projects/Laravel/ui-library` into `main`).
+- Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (60 tests, 348 assertions)** onboarding/deploy suites.
 
 ---
 

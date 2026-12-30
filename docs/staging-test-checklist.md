@@ -43,8 +43,9 @@ TENANCY_DATABASE_PREFIX=widelyh_
 - cPanel → **Git Version Control**: clone the repo directly into `/home/quickerf/widelyhr_staging` (branch `feature/multitenancy` for now) and, only after staging passes, `/home/quickerf/widelyhr` (branch `main`).
 - Create `.env` in the app folder from `deploy/env.staging.example` / `deploy/env.production.example` — leave `APP_KEY` blank (deploy runs `key:generate`); fill `DB_PASSWORD`, `PRODUCTION_ADMIN_*`, SMTP.
 - Add cPanel **Cron Jobs**: queue worker + scheduler for each environment (commands at the bottom of `.cpanel.yml`).
-- Deploy. `.cpanel.yml` runs in place: composer install (temporarily switching the local path repo to GitHub VCS on `feature/multitenancy`), migrations, `ProductionSeeder`, cache clears, tenant model-config cache clear, `queue:restart`, and docroot provisioning (`index.php`, `.htaccess` rewrite rules, `storage`/asset symlinks).
+- Deploy. `.cpanel.yml` runs in place: composer install (temporarily switching the local path repo to GitHub VCS when `composer.json` **or `composer.lock`** references `C:/Projects/Laravel/ui-library`), migrations, `ProductionSeeder`, cache clears, tenant model-config cache clear, `queue:restart`, and docroot provisioning (`index.php`, `.htaccess` rewrite rules, `storage`/asset symlinks).
 - Deploy logs: `/home/quickerf/deploy_logs/deploy_{staging|production}_*.log`.
+- **Troubleshooting — first staging deploy failed at `composer install`** with `PathDownloader: Source path "C:/Projects/Laravel/ui-library" is not found`: `composer.json` was on GitHub VCS but `composer.lock` still had the path repo. Fixed by committing a `composer.lock` generated from the GitHub VCS repo; `.cpanel.yml` now also detects path references in the lock and aborts before migrations if composer fails. Re-deploy after pulling the fix.
 
 **Verify:**
 ```bash

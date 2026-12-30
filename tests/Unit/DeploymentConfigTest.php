@@ -91,6 +91,50 @@ class DeploymentConfigTest extends TestCase
         $this->assertStringContainsString('composer.json.deploy-bak', $yml);
         $this->assertStringContainsString('mv -f composer.json.deploy-bak composer.json', $yml);
         $this->assertStringContainsString('install --no-dev --no-scripts --optimize-autoloader', $yml);
+
+        // The lock file must also be inspected — an outdated lock can point at
+        // the Windows path repo even when composer.json already uses GitHub VCS.
+        $this->assertStringContainsString('grep -q \'"type": "path"\' composer.json composer.lock', $yml);
+        $this->assertStringContainsString("grep -q 'C:/Projects/Laravel/ui-library' composer.lock", $yml);
+
+        // Composer failures must abort the deploy before migrations run.
+        $this->assertStringContainsString('COMPOSER_EXIT=$?', $yml);
+        $this->assertStringContainsString('Aborting deployment.', $yml);
+        $this->assertStringContainsString('vendor/autoload.php is missing', $yml);
+    }
+
+    #[Test]
+    public function composer_lock_resolves_ui_library_from_github_vcs_not_local_path()
+    {
+        $json = json_decode($this->read('composer.json'), true);
+        $lock = json_decode($this->read('composer.lock'), true);
+
+        $this->assertIsArray($json);
+        $this->assertIsArray($lock);
+
+        foreach (($json['repositories'] ?? []) as $repository) {
+            if (is_array($repository)) {
+                $this->assertNotSame('path', $repository['type'] ?? null, 'composer.json must not use a local path repository');
+            }
+        }
+
+        $uiLibrary = null;
+        foreach (array_merge($lock['packages'] ?? [], $lock['packages-dev'] ?? []) as $package) {
+            if (($package['name'] ?? null) === 'quicker-faster/ui-library') {
+                $uiLibrary = $package;
+                break;
+            }
+        }
+
+        $this->assertNotNull($uiLibrary, 'composer.lock must contain quicker-faster/ui-library');
+
+        $this->assertSame('git', $uiLibrary['source']['type'] ?? null);
+        $this->assertSame('https://github.com/quickerfaster/ui-library.git', $uiLibrary['source']['url'] ?? null);
+        $this->assertSame('zip', $uiLibrary['dist']['type'] ?? null);
+        $this->assertStringContainsString(
+            'https://api.github.com/repos/quickerfaster/ui-library/zipball/',
+            (string) ($uiLibrary['dist']['url'] ?? '')
+        );
     }
 
     // =================================================================

@@ -58,16 +58,21 @@ deployment:
       chmod +x "$DEPLOYPATH/worker.sh" 2>/dev/null || true
 
     # ── 2. Composer install ──────────────────────────────────────────
-    # feature/multitenancy points composer.json at the local Windows path
-    # repo (C:/Projects/Laravel/ui-library). Temporarily switch ui-library
-    # to the GitHub VCS repo for the server install, then restore the
-    # tracked files so the git working tree stays clean.
+    # Local dev checkouts (Windows) may reference the path repo
+    # (C:/Projects/Laravel/ui-library) in composer.json and/or composer.lock.
+    # When either file still points at the local path, temporarily switch
+    # ui-library to the GitHub VCS repo for the server install, then restore
+    # the tracked files so the git working tree stays clean. If composer
+    # fails, abort the deploy before migrations run on a broken vendor folder.
     - /bin/echo "Installing PHP dependencies..." >> "$LOGFILE"
     - |
       cd "$DEPLOYPATH" || exit 1
 
-      if grep -q '"type": "path"' composer.json 2>/dev/null; then
-        echo "composer.json uses a local path repository — temporarily switching ui-library to the GitHub VCS repo." >> "$LOGFILE"
+      UI_UPDATE_EXIT=0
+
+      if grep -q '"type": "path"' composer.json composer.lock 2>/dev/null \
+         || grep -q 'C:/Projects/Laravel/ui-library' composer.lock 2>/dev/null; then
+        echo "Local path ui-library reference detected in composer.json/composer.lock — temporarily switching ui-library to the GitHub VCS repo." >> "$LOGFILE"
         cp -f composer.json composer.json.deploy-bak
         cp -f composer.lock composer.lock.deploy-bak 2>/dev/null || true
 
@@ -80,14 +85,21 @@ deployment:
         ' >> "$LOGFILE" 2>&1
 
         "$PHP_BIN" -d memory_limit=512M "$COMPOSER_BIN" update quicker-faster/ui-library --no-dev --no-scripts --no-interaction >> "$LOGFILE" 2>&1
-        echo "ui-library server update exit code: $?" >> "$LOGFILE"
+        UI_UPDATE_EXIT=$?
+        echo "ui-library server update exit code: $UI_UPDATE_EXIT" >> "$LOGFILE"
       fi
 
       "$PHP_BIN" -d memory_limit=512M "$COMPOSER_BIN" install --no-dev --no-scripts --optimize-autoloader --no-interaction >> "$LOGFILE" 2>&1
-      echo "composer install exit code: $?" >> "$LOGFILE"
+      COMPOSER_EXIT=$?
+      echo "composer install exit code: $COMPOSER_EXIT" >> "$LOGFILE"
 
       if [ -f composer.json.deploy-bak ]; then mv -f composer.json.deploy-bak composer.json; fi
       if [ -f composer.lock.deploy-bak ]; then mv -f composer.lock.deploy-bak composer.lock; fi
+
+      if [ "$COMPOSER_EXIT" -ne 0 ] || [ "$UI_UPDATE_EXIT" -ne 0 ]; then
+        echo "ERROR: composer install failed (update=$UI_UPDATE_EXIT, install=$COMPOSER_EXIT). Aborting deployment." >> "$LOGFILE"
+        exit 1
+      fi
 
     # ── 2b. Ensure APP_KEY is set (generated on first deploy if blank) ─
     - |
@@ -102,7 +114,13 @@ deployment:
 
     # ── 4. Database migrations + safe central seed ───────────────────
     - /bin/echo "Running database migrations..." >> "$LOGFILE"
-    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" -d memory_limit=512M artisan migrate --force >> "$LOGFILE" 2>&1'
+    - |
+      if [ ! -f "$DEPLOYPATH/vendor/autoload.php" ]; then
+        echo "ERROR: vendor/autoload.php is missing — composer install did not complete. Aborting before migrations." >> "$LOGFILE"
+        exit 1
+      fi
+      cd "$DEPLOYPATH" && "$PHP_BIN" -d memory_limit=512M artisan migrate --force >> "$LOGFILE" 2>&1
+      echo "migrate exit code: $?" >> "$LOGFILE"
 
     - /bin/echo "Seeding central platform data (roles, permissions, super admin from env)..." >> "$LOGFILE"
     - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" -d memory_limit=512M artisan db:seed --class=ProductionSeeder --force >> "$LOGFILE" 2>&1'
