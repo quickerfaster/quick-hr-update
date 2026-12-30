@@ -46,6 +46,7 @@ TENANCY_DATABASE_PREFIX=widelyh_
 - Deploy. `.cpanel.yml` runs in place: composer install (temporarily switching the local path repo to GitHub VCS when `composer.json` **or `composer.lock`** references `C:/Projects/Laravel/ui-library`), migrations, `ProductionSeeder`, cache clears, tenant model-config cache clear, `queue:restart`, and docroot provisioning (`index.php`, `.htaccess` rewrite rules, `storage`/asset symlinks).
 - Deploy logs: `/home/quickerf/deploy_logs/deploy_{staging|production}_*.log`.
 - **Troubleshooting — first staging deploy failed at `composer install`** with `PathDownloader: Source path "C:/Projects/Laravel/ui-library" is not found`: `composer.json` was on GitHub VCS but `composer.lock` still had the path repo. Fixed by committing a `composer.lock` generated from the GitHub VCS repo; `.cpanel.yml` now also detects path references in the lock and aborts before migrations if composer fails. Re-deploy after pulling the fix.
+- **Troubleshooting — second staging deploy failed at `artisan migrate`** with `Class "PHPUnit\Framework\TestCase" not found` (file `TestCase.php` line 12): `composer install --no-dev` has no PHPUnit, but library `DiscoveryRegistrar` scanned `app/Modules/*` PHP files and `class_exists()`-autoloaded module tests (`app/Modules/*/Tests/...`). Fixed in `ui-library` `main` commit `c5e72a2`; consuming app `composer.lock` now pins that commit. Re-deploy after pulling the fix.
 
 **Verify:**
 ```bash

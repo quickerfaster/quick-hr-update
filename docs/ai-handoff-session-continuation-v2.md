@@ -23,6 +23,7 @@
 ### 6.2 Implemented — direct-clone deploy
 - **`.cpanel.yml`** rewritten: env detected by folder path; logs to `/home/quickerf/deploy_logs/deploy_{env}_*.log`; sanity checks; composer install with temporary GitHub VCS swap when `composer.json` **or `composer.lock`** references the local path repo (`C:/Projects/Laravel/ui-library`) then restores tracked files; composer failure aborts before migrations; vendor guard before `migrate --force`; `key:generate` if APP_KEY missing; storage skeleton; `migrate --force`; `db:seed --class=ProductionSeeder --force`; caches + `package:discover` + `optimize:clear` + `scripts/clear-tenant-model-config-cache.php` + `queue:restart`; docroot provisioning (wrapper `index.php`, Laravel rewrite block append, `storage`/`downloads`/`images`/`favicon.ico`/`robots.txt`/`build` symlinks); log rotation.
 - **First staging deploy failure (fixed same day):** the deploy log failed at `composer install` because `composer.lock` (unlike `composer.json`) still resolved `quicker-faster/ui-library` from the local path repo (`PathDownloader: Source path "C:/Projects/Laravel/ui-library" is not found`). `composer.lock` was regenerated locally from the GitHub VCS repo and committed; `.cpanel.yml` now also checks the lock file and aborts the deploy on composer failure.
+- **Second staging deploy failure (fixed same day):** `composer install` succeeded (exit 0), but `artisan migrate` and `db:seed` crashed with `In TestCase.php line 12: Class "PHPUnit\Framework\TestCase" not found`. Cause: library `DiscoveryRegistrar::reportFiles()` scanned every PHP file under `app/Modules/*` and called `class_exists()`; this autoloaded `app/Modules/*/Tests/Unit/*Test.php`, which extend `Illuminate\Foundation\Testing\TestCase` → PHPUnit (missing under `--no-dev`). Fixed in library `ui-library` commit `c5e72a2` (`DiscoveryRegistrar` skips `Tests/` dirs + `*Test.php`/`TestCase.php`, try/catch around `class_exists()`), and `composer.lock` updated to that commit. Verified locally: 313 report candidates scanned, 0 test files leaked.
 - **`worker.sh`** — `PROJECT_DIR` script-relative; works for both env folders; cron comments updated.
 - **`deploy/docroot/`** — `index.production.php`, `index.staging.php`, `htaccess-laravel.conf`.
 - **`deploy/env.production.example`**, **`deploy/env.staging.example`** — cPanel env templates (`quickerf_*` DBs; staging demo disabled: empty `TENANCY_DEMO_SUBDOMAIN`/`TENANCY_DEMO_DATABASE`; `PRODUCTION_ADMIN_*`).
@@ -46,8 +47,9 @@
 - `464de89` — feat(deploy): direct-clone cPanel pipeline, docroot provisioning, ProductionSeeder + guards.
 - `b1072af` — docs: correct session 6 commit hash in handoff.
 - `ed0f210` — fix(deploy): resolve ui-library from GitHub VCS in `composer.lock` + harden composer step (lock detection/abort, vendor guard, `DeploymentConfigTest` coverage, docs).
+- Library fix for the second staging deploy failure: `ui-library` `main` commit `c5e72a2` — fix(discovery): never autoload module Tests files (no-dev deploy fatal). Consuming app `composer.lock` updated to `c5e72a2` + regression test in `DeploymentConfigTest`.
 - Note: these are **not yet** on `main`; staging must be verified first. When merging to `main`, keep `main`'s `composer.json` **and `composer.lock`** on the GitHub VCS repo (never commit `C:/Projects/Laravel/ui-library` into `main`).
-- Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (60 tests, 348 assertions)** onboarding/deploy suites.
+- Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (61 tests, 363 assertions)** onboarding/deploy suites.
 
 ---
 

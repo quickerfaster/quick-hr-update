@@ -137,6 +137,40 @@ class DeploymentConfigTest extends TestCase
         );
     }
 
+    #[Test]
+    public function discovery_registrar_skips_module_test_files_for_no_dev_deploys()
+    {
+        $registrar = new \QuickerFaster\UILibrary\Services\Discovery\DiscoveryRegistrar();
+        $method = new \ReflectionMethod($registrar, 'isTestFile');
+
+        $modulePath = $this->basePath() . '/app/Modules/Payroll';
+
+        $this->assertTrue($method->invoke($registrar, $modulePath . '/Tests/Unit/PayrollCalculatorTest.php', $modulePath));
+        $this->assertTrue($method->invoke($registrar, $modulePath . '/Tests/TestCase.php', $modulePath));
+        $this->assertFalse($method->invoke($registrar, $modulePath . '/Services/Payroll/Countries/NigeriaPayrollCalculator.php', $modulePath));
+
+        // Every PHP file under app/Modules/*/Tests must be skipped: with
+        // composer install --no-dev, autoloading them fatals on missing PHPUnit.
+        $testDirs = glob($this->basePath() . '/app/Modules/*/Tests', GLOB_ONLYDIR) ?: [];
+        $this->assertNotEmpty($testDirs, 'Expected module Tests directories to exist');
+
+        foreach ($testDirs as $testsDir) {
+            $moduleDir = dirname($testsDir);
+            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($testsDir));
+
+            foreach ($iterator as $file) {
+                if (! $file->isFile() || $file->getExtension() !== 'php') {
+                    continue;
+                }
+
+                $this->assertTrue(
+                    $method->invoke($registrar, $file->getPathname(), $moduleDir),
+                    "DiscoveryRegistrar must skip test file {$file->getPathname()}"
+                );
+            }
+        }
+    }
+
     // =================================================================
     // worker.sh
     // =================================================================
