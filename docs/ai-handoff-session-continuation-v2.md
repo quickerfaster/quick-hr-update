@@ -42,8 +42,8 @@
 - Staging demo DB: staging has demo disabled; create `quickerf_widelyhr_staging_demo` if staging demo is wanted later.
 
 ### 6.5 Commits (Session 6 — consuming app `feature/multitenancy`)
-- `9f45f43` — feat(deploy): direct-clone cPanel pipeline, docroot provisioning, ProductionSeeder + guards.
-- Note: `9f45f43` is **not yet** on `main`; staging must be verified first. When merging to `main`, keep `main`'s `composer.json` on the GitHub VCS repo (never commit `C:/Projects/Laravel/ui-library` into `main`).
+- `464de89` — feat(deploy): direct-clone cPanel pipeline, docroot provisioning, ProductionSeeder + guards.
+- Note: `464de89` is **not yet** on `main`; staging must be verified first. When merging to `main`, keep `main`'s `composer.json` on the GitHub VCS repo (never commit `C:/Projects/Laravel/ui-library` into `main`).
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (59 tests, 333 assertions)** onboarding/deploy suites.
 
 ---
