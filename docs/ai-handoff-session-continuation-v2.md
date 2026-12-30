@@ -45,7 +45,7 @@
 ### 6.5 Commits (Session 6 — consuming app `feature/multitenancy`)
 - `464de89` — feat(deploy): direct-clone cPanel pipeline, docroot provisioning, ProductionSeeder + guards.
 - `b1072af` — docs: correct session 6 commit hash in handoff.
-- Fix for first staging deploy (composer.lock VCS resolution + `.cpanel.yml` lock detection/abort + `DeploymentConfigTest` coverage): committed after the failed staging deploy.
+- `ed0f210` — fix(deploy): resolve ui-library from GitHub VCS in `composer.lock` + harden composer step (lock detection/abort, vendor guard, `DeploymentConfigTest` coverage, docs).
 - Note: these are **not yet** on `main`; staging must be verified first. When merging to `main`, keep `main`'s `composer.json` **and `composer.lock`** on the GitHub VCS repo (never commit `C:/Projects/Laravel/ui-library` into `main`).
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (60 tests, 348 assertions)** onboarding/deploy suites.
 
