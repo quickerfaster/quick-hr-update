@@ -83,6 +83,26 @@ Route::get('/debug/attendance-pipeline', function () {
 // END DIAGNOSTIC
 // ═══════════════════════════════════════════════════════════════
 
+// Serve public-disk files (uploads, documents, profile photos) when the
+// docroot `storage` symlink is not followed by the web server (LiteSpeed on
+// cPanel) or when Laravel's local-disk route would otherwise shadow them.
+// The docroot symlink still serves these directly when it works; this route
+// is the fallback so asset('storage/...') URLs never 404.
+Route::get('/storage/{path}', function (string $path) {
+    abort_if(str_contains($path, '..'), 404);
+
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    $root = realpath($disk->path(''));
+    $full = realpath($disk->path($path));
+
+    abort_unless(
+        $root && $full && str_starts_with($full, $root) && is_file($full),
+        404
+    );
+
+    return response()->file($full);
+})->where('path', '.*')->name('storage.public');
+
 Route::get('/', function () {
     return view('landing');
 });

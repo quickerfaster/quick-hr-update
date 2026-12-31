@@ -33,7 +33,13 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Disable Laravel's built-in `storage/{path}` route for the local
+            // disk. On cPanel the public files live in storage/app/public and
+            // are served by the docroot `storage` symlink; when LiteSpeed does
+            // not follow that symlink, the app's own /storage/{path} route
+            // (routes/web.php) serves the public disk instead. Leaving this
+            // enabled would shadow that route and return 404 for public files.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

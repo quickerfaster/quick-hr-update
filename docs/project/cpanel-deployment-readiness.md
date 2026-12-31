@@ -213,6 +213,7 @@ items that were originally deferred here:
 7. **Safe central seed** — `artisan db:seed --class=ProductionSeeder --force`: model permission names, core/platform roles, and one `super_admin` from `PRODUCTION_ADMIN_NAME/EMAIL/PASSWORD`. Never runs `UserSeeder`, demo/test seeders.
 8. **Caches & queues** — `config:clear`, `cache:clear`, `package:discover`, `optimize:clear`, `scripts/clear-tenant-model-config-cache.php`, `queue:restart`.
 9. **Document roots** — for each env docroot: copy the production/staging wrapper `index.php`, append the Laravel rewrite block to `.htaccess` once (after cPanel's PHP handler block), symlink `storage → $DEPLOYPATH/storage/app/public`, then **copy every top-level entry of `$DEPLOYPATH/public`** (`vendor/`, `downloads/`, `images/`, `favicon.ico`, `robots.txt`, `build/` …) into the docroot (`rsync -a --delete` when available, otherwise `cp -a`; any previous symlink is removed first). Because legacy layouts request `/assets` and `/bootstrap` at the docroot root, `public/vendor/ui-library/assets` and `public/vendor/ui-library/bootstrap` are also copied to `$DOCROOT/assets` and `$DOCROOT/bootstrap`. Copying is required instead of symlinking: LiteSpeed/cPanel returned Laravel 404s for the symlinked asset trees even when `readlink()`/`realpath()` showed valid targets and the files existed (the rewrite condition did not treat symlinked paths as existing files). Without the copied `vendor` tree the app layouts load CSS/JS from `/vendor/ui-library/...` and render unstyled.
+   - **Public storage fallback:** because LiteSpeed also does not follow the `storage` symlink, `config/filesystems.php` disables the local disk `serve` route and `routes/web.php` registers `GET /storage/{path}` (`storage.public`) serving `Storage::disk('public')` with path-traversal protection. Uploads (`storage/app/public/...`) are served by the symlink when it works, otherwise by this route. The deploy skeleton also creates `storage/app/private/livewire-tmp` for Livewire temporary uploads.
 10. **Log rotation** — keeps the last 5 deploy logs per env.
 
 ### Files
@@ -274,7 +275,7 @@ Guards added with the pipeline:
 ## 8. Remaining manual items before go-live
 
 1. Delete `inspect.php` from `/home/quickerf/public_html/widelyhr.com/` and `diagnose.php` from `/home/quickerf/public_html/staging.widelyhr.com/` (uploaded for diagnostics).
-2. Raise PHP limits in cPanel → MultiPHP INI Editor for the new domains (`memory_limit` ≥ 256M, `upload_max_filesize` ≥ 20M, `post_max_size` ≥ 25M).
+2. Raise PHP limits in cPanel → MultiPHP INI Editor for the new domains (`memory_limit` ≥ 256M, `upload_max_filesize` ≥ 20M, `post_max_size` ≥ 25M). The default `upload_max_filesize=2M` rejects larger profile photos/documents.
 3. Remove/gate `/clear-cache` and `/debug/attendance-pipeline` in `routes/web.php` before production.
 4. Rotate the demo credentials (`TENANCY_DEMO_ACCESS_PASSWORD`, demo user password) before go-live.
 5. Decide passkeys on tenant subdomains (disable or configure `relying_party_id`/allowed origins per host).

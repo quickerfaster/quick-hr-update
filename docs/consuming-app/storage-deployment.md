@@ -39,10 +39,25 @@ Laravel app:    /home/quickerf/quick_hr/
 [`.cpanel.yml`](../.cpanel.yml) now:
 
 1. Exports `DOCROOT` pointing to the document root.
-2. Creates `$DEPLOYPATH/storage/app/public/uploads/{hr.document,hr.employee_profile}` and `$DEPLOYPATH/storage/app/public/documents`.
+2. Creates `$DEPLOYPATH/storage/app/public/uploads/{hr.document,hr.employee_profile}`, `$DEPLOYPATH/storage/app/public/documents`, and `$DEPLOYPATH/storage/app/private/livewire-tmp` (Livewire temporary uploads).
 3. Creates the symlink `$DOCROOT/storage → $DEPLOYPATH/storage/app/public` if missing.
 
 The deploy script already preserves `storage/` and `.cpanel.yml` across deploys.
+
+## Public storage serving fallback (LiteSpeed/cPanel)
+On this host LiteSpeed does **not** follow the docroot `storage` symlink (the same reason the `vendor` asset symlinks returned 404). Uploads are still written to `storage/app/public/...`, but `asset('storage/...')` URLs would 404.
+
+The app now serves them itself:
+
+- [`config/filesystems.php`](../config/filesystems.php) sets the `local` disk `'serve' => false` so Laravel's built-in `storage/{path}` route (which points at `storage/app/private`) cannot shadow public files.
+- [`routes/web.php`](../routes/web.php) registers `GET /storage/{path}` (`storage.public`) which serves files from `Storage::disk('public')` with path-traversal protection. It is registered before the module catch-all route.
+- The docroot `storage` symlink remains the primary path when the web server follows it; the route is the fallback.
+
+If uploads still fail:
+- Check `storage/app/public` and `storage/app/private/livewire-tmp` exist and are writable.
+- Raise PHP limits in cPanel → MultiPHP INI Editor (`upload_max_filesize` ≥ 20M, `post_max_size` ≥ 25M, `memory_limit` ≥ 256M) — the default 2M upload limit rejects larger profile photos/documents.
+- Check `storage/logs/laravel.log` for Livewire/upload errors.
+- `scripts/storage-setup.php` is legacy (wrong base path) and is **not** needed.
 
 ## Important: manual server update
 The server's `.cpanel.yml` is preserved during deploys, so after editing the repo copy you must manually copy the updated file to the server (`/home/quickerf/quick_hr/.cpanel.yml`).
