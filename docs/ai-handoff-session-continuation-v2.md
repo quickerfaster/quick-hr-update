@@ -59,6 +59,7 @@
 - `64a2628` — fix(deploy): separate repo clean sync + docroot asset symlinks (`.cpanel.yml` clone/sync pipeline, generic `public/*` docroot symlinks, legacy `assets`/`bootstrap` links, `DeploymentConfigTest` 16 tests, docs).
 - `8cbfdb5` — fix(deploy): copy docroot static assets instead of symlinks (LiteSpeed 404) — docroot provisioning now `cp -a`/`rsync` copies `public/*` and legacy `assets`/`bootstrap` into each docroot, removes old symlinks; tests/docs updated.
 - `7137fb7` — fix(deploy): create `bootstrap/cache`/storage skeleton before composer/`key:generate` (fixes `PackageManifest` bootstrap/cache missing on fresh sync).
+- `89a2149` — fix(storage): serve public disk via `/storage/{path}` route when the docroot symlink is not followed (local disk `serve` disabled, Livewire temp dir in skeleton, `StorageServingTest`).
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (65 tests, 426 assertions)** onboarding/deploy/storage suites.
 
 ---
