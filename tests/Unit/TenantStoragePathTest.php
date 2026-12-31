@@ -68,4 +68,15 @@ class TenantStoragePathTest extends TestCase
         $this->assertSame('tenants/central', TenantStoragePath::build('', null, null, null, null, ''));
         $this->assertSame('unknown', TenantStoragePath::sanitize('!!!'));
     }
+
+    #[Test]
+    public function maps_document_config_keys_to_documents_base()
+    {
+        $this->assertSame('documents', TenantStoragePath::baseFor('hr.document'));
+        $this->assertSame('documents', TenantStoragePath::baseFor('employee-documents'));
+        $this->assertSame('documents/record_5', TenantStoragePath::baseFor('documents/record_5'));
+        $this->assertSame('uploads/hr.employee_profile', TenantStoragePath::baseFor('hr.employee_profile'));
+        $this->assertSame('loans/temp', TenantStoragePath::baseFor('loans/temp'));
+        $this->assertSame('policies/9', TenantStoragePath::baseFor('policies/9'));
+    }
 }

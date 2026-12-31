@@ -47,6 +47,24 @@ class TenantStoragePath
         return implode('/', $segments);
     }
 
+    /**
+     * Map a DataTable/wizard config key to its storage base folder.
+     */
+    public static function baseFor(string $configKey): string
+    {
+        $configKey = trim($configKey);
+
+        if ($configKey === 'hr.document' || $configKey === 'employee-documents') {
+            return 'documents';
+        }
+
+        if (str_starts_with($configKey, 'documents')) {
+            return trim($configKey, '/');
+        }
+
+        return str_contains($configKey, '/') ? trim($configKey, '/') : 'uploads/' . $configKey;
+    }
+
     public static function sanitize(string $value): string
     {
         $value = preg_replace('/[^A-Za-z0-9._-]/', '_', $value) ?? '';

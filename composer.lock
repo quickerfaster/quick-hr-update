@@ -5333,12 +5333,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/quickerfaster/ui-library.git",
-                "reference": "24bf173152fb192218e7b418ff21960d6ccb3c12"
+                "reference": "34f9ae15677ab19eedf0f470d6930050b9ae04dd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/quickerfaster/ui-library/zipball/24bf173152fb192218e7b418ff21960d6ccb3c12",
-                "reference": "24bf173152fb192218e7b418ff21960d6ccb3c12",
+                "url": "https://api.github.com/repos/quickerfaster/ui-library/zipball/34f9ae15677ab19eedf0f470d6930050b9ae04dd",
+                "reference": "34f9ae15677ab19eedf0f470d6930050b9ae04dd",
                 "shasum": ""
             },
             "require": {
@@ -5390,7 +5390,7 @@
                 "source": "https://github.com/quickerfaster/ui-library/tree/main",
                 "issues": "https://github.com/quickerfaster/ui-library/issues"
             },
-            "time": "2026-12-31T15:42:29+00:00"
+            "time": "2026-12-31T20:54:25+00:00"
         },
         {
             "name": "ramsey/collection",

@@ -15,15 +15,18 @@ use QuickerFaster\UILibrary\Contracts\StoragePathResolver;
  */
 class TenantStoragePathResolver implements StoragePathResolver
 {
-    public function resolve(string $configKey, ?Model $record = null, ?string $field = null): string
+    public function resolve(string $configKey, ?Model $record = null, ?string $field = null, array $context = []): string
     {
         $database = (string) config('database.connections.mysql.database', 'central');
 
-        $companyId = $this->companyId($record);
-        $subdomain = $this->subdomain($companyId);
-        [$employeeId, $employeeNumber] = $this->employee($record);
+        $fields = is_array($context['fields'] ?? null) ? $context['fields'] : [];
+        $prefilled = is_array($context['prefilledData'] ?? null) ? $context['prefilledData'] : [];
 
-        $base = str_contains($configKey, '/') ? $configKey : 'uploads/' . $configKey;
+        $companyId = $this->companyId($record, $fields, $prefilled);
+        $subdomain = $this->subdomain($companyId);
+        [$employeeId, $employeeNumber] = $this->employee($record, $fields, $prefilled);
+
+        $base = TenantStoragePath::baseFor($configKey);
 
         return TenantStoragePath::build(
             $database,
@@ -35,11 +38,16 @@ class TenantStoragePathResolver implements StoragePathResolver
         );
     }
 
-    protected function companyId(?Model $record): ?int
+    protected function companyId(?Model $record, array $fields, array $prefilled): ?int
     {
         $companyId = $record?->company_id
-            ?? session(config('ui-library.tenancy.session_key', 'current_company_id'))
-            ?? auth()->user()?->company_id;
+            ?? ($fields['company_id'] ?? null)
+            ?? ($prefilled['company_id'] ?? null);
+
+        if (empty($companyId)) {
+            $companyId = session(config('ui-library.tenancy.session_key', 'current_company_id'))
+                ?? auth()->user()?->company_id;
+        }
 
         $companyId = (int) $companyId;
 
@@ -62,20 +70,73 @@ class TenantStoragePathResolver implements StoragePathResolver
     /**
      * @return array{0: ?int, 1: ?string}
      */
-    protected function employee(?Model $record): array
+    protected function employee(?Model $record, array $fields, array $prefilled): array
     {
         if ($record instanceof Employee) {
-            return [(int) $record->getKey() ?: null, $record->employee_number];
+            $id = (int) $record->getKey();
+
+            return [$id > 0 ? $id : null, $record->employee_number];
         }
+
+        $employeeId = null;
 
         if ($record && ! empty($record->employee_id)) {
-            return [(int) $record->employee_id, null];
+            $employeeId = (int) $record->employee_id;
+        } elseif ($record && ($record->documentable_type ?? null) === Employee::class && ! empty($record->documentable_id)) {
+            $employeeId = (int) $record->documentable_id;
+        } elseif (! empty($fields['employee_id'])) {
+            $employeeId = (int) $fields['employee_id'];
+        } elseif (! empty($prefilled['employee_id'])) {
+            $employeeId = (int) $prefilled['employee_id'];
         }
 
-        if ($record && ($record->documentable_type ?? null) === Employee::class && ! empty($record->documentable_id)) {
-            return [(int) $record->documentable_id, null];
+        if ($employeeId) {
+            $employee = $this->findEmployee($employeeId);
+
+            return [$employeeId, $employee?->employee_number];
+        }
+
+        // ESS uploads: the authenticated employee uploading their own file.
+        $user = auth()->user();
+
+        if ($user) {
+            $employee = $this->findEmployeeForUser($user);
+
+            if ($employee) {
+                return [(int) $employee->getKey(), $employee->employee_number];
+            }
         }
 
         return [null, null];
+    }
+
+    protected function findEmployee(int $id): ?Employee
+    {
+        try {
+            return Employee::query()->find($id);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    protected function findEmployeeForUser($user): ?Employee
+    {
+        try {
+            $employee = Employee::query()
+                ->where('user_id', $user->getAuthIdentifier())
+                ->first();
+
+            if ($employee) {
+                return $employee;
+            }
+
+            if (! empty($user->email)) {
+                return Employee::query()->where('email', $user->email)->first();
+            }
+        } catch (\Throwable) {
+            // Tenant DB may not be active (e.g. platform uploads).
+        }
+
+        return null;
     }
 }
