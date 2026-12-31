@@ -52,6 +52,31 @@ deployment:
         echo "ERROR: $DEPLOYPATH/artisan not found — is the repo cloned into this folder?" >> "$LOGFILE"
         exit 1
       fi
+
+      # Guard against copying the wrong .env (e.g. repository root .env.example
+      # with APP_ENV=production / TENANCY_APP_DOMAIN=widelyhr.com). On staging
+      # that makes staging.widelyhr.com look like an unknown tenant subdomain,
+      # which ResolveTenant turns into a 404.
+      ENV_APP_ENV=$(grep -E '^APP_ENV=' "$DEPLOYPATH/.env" | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '[:space:]')
+      ENV_APP_DOMAIN=$(grep -E '^TENANCY_APP_DOMAIN=' "$DEPLOYPATH/.env" | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '[:space:]')
+      ENV_APP_URL=$(grep -E '^APP_URL=' "$DEPLOYPATH/.env" | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '[:space:]')
+      if [ "$DEPLOY_ENV" = "staging" ]; then
+        if [ "$ENV_APP_DOMAIN" != "staging.widelyhr.com" ]; then
+          echo "ERROR: staging .env TENANCY_APP_DOMAIN='$ENV_APP_DOMAIN' (expected staging.widelyhr.com) — staging hosts are treated as tenant subdomains and return 404. Recreate .env from deploy/env.staging.example." >> "$LOGFILE"
+          exit 1
+        fi
+        if [ "$ENV_APP_ENV" = "production" ]; then
+          echo "ERROR: staging .env has APP_ENV=production — recreate .env from deploy/env.staging.example (APP_ENV=staging)." >> "$LOGFILE"
+          exit 1
+        fi
+        if [ "$ENV_APP_URL" != "https://staging.widelyhr.com" ]; then
+          echo "WARNING: staging .env APP_URL='$ENV_APP_URL' (expected https://staging.widelyhr.com) — generated links may point to the wrong host." >> "$LOGFILE"
+        fi
+        if grep -Eq '^TENANCY_DEMO_DATABASE=.+' "$DEPLOYPATH/.env"; then
+          echo "WARNING: staging .env sets TENANCY_DEMO_DATABASE — demo is disabled on staging; leave TENANCY_DEMO_SUBDOMAIN and TENANCY_DEMO_DATABASE empty." >> "$LOGFILE"
+        fi
+      fi
+
       echo "Git HEAD: $(cd "$DEPLOYPATH" && /usr/bin/git log -1 --oneline 2>/dev/null || echo n/a)" >> "$LOGFILE"
       echo "Git changed files: $(cd "$DEPLOYPATH" && /usr/bin/git status --short 2>/dev/null | wc -l)" >> "$LOGFILE"
       echo "PHP: $($PHP_BIN -v 2>&1 | head -n 1)" >> "$LOGFILE"

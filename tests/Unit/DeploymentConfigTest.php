@@ -344,6 +344,29 @@ class DeploymentConfigTest extends TestCase
         $this->assertStringContainsString('PRODUCTION_ADMIN_EMAIL=', $env);
     }
 
+    #[Test]
+    public function cpanel_yml_guards_against_wrong_env_on_staging()
+    {
+        $yml = $this->read('.cpanel.yml');
+        $stagingEnv = $this->read('deploy/env.staging.example');
+
+        // Deploy must fail fast if staging .env has production/wrong tenancy values.
+        $this->assertStringContainsString('ENV_APP_DOMAIN=', $yml);
+        $this->assertStringContainsString('staging .env TENANCY_APP_DOMAIN=', $yml);
+        $this->assertStringContainsString('staging .env has APP_ENV=production', $yml);
+        $this->assertStringContainsString('deploy/env.staging.example', $yml);
+        $this->assertStringContainsString('TENANCY_DEMO_DATABASE', $yml);
+
+        // Staging template: staging host must be central, demo disabled.
+        $this->assertStringContainsString('APP_ENV=staging', $stagingEnv);
+        $this->assertStringContainsString('APP_URL=https://staging.widelyhr.com', $stagingEnv);
+        $this->assertStringContainsString('TENANCY_APP_DOMAIN=staging.widelyhr.com', $stagingEnv);
+        $this->assertStringContainsString('TENANCY_CENTRAL_DOMAINS="staging.widelyhr.com"', $stagingEnv);
+        $this->assertMatchesRegularExpression('/^TENANCY_DEMO_SUBDOMAIN=$/m', $stagingEnv);
+        $this->assertMatchesRegularExpression('/^TENANCY_DEMO_DATABASE=$/m', $stagingEnv);
+        $this->assertStringContainsString('Do NOT copy the repository root .env.example', $stagingEnv);
+    }
+
     private function basePath(): string
     {
         return dirname(__DIR__, 2);
