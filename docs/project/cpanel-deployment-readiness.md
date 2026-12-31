@@ -280,3 +280,7 @@ Guards added with the pipeline:
 5. Decide passkeys on tenant subdomains (disable or configure `relying_party_id`/allowed origins per host).
 6. Wildcard DNS + TLS for `*.widelyhr.com` (and `*.staging.widelyhr.com` if staging tenant subdomains are used).
 7. Do NOT deploy `main` to `/home/quickerf/widelyhr` until the staging branch passes the checklist.
+8. **Mail deliverability** — cPanel SMTP from a shared IP lands in Gmail spam (confirmed on staging: invitation email delivered to Spam). Before go-live, either:
+   - enable/validate SPF + DKIM + DMARC for the sending domain in cPanel → Email Deliverability, and align `MAIL_FROM_ADDRESS` with the app domain (e.g. `no-reply@widelyhr.com`), or
+   - switch to a transactional provider (Mailgun/Postmark/SES/SendGrid/Brevo) with domain authentication and set `MAIL_MAILER=smtp` + provider host/port/credentials.
+   Verify with cPanel → Track Delivery and a mail-tester.com score; ask test recipients to mark "Not spam" while the domain warms up.
