@@ -64,6 +64,7 @@
 - `89a2149` — fix(storage): serve public disk via `/storage/{path}` route when the docroot symlink is not followed (local disk `serve` disabled, Livewire temp dir in skeleton, `StorageServingTest`).
 - `a6a3b46` — feat(storage): tenant/company/employee-scoped upload paths (library `24bf173` resolver contract + app `TenantStoragePath`/`TenantStoragePathResolver`, upload sites wired, tests/docs).
 - `f7daac8` — fix(storage): refine employee/document path resolution — library `34f9ae1` passes form context, resolver falls back to auth employee, loads `employee_number`, maps `hr.document`/`employee-documents` to `documents/` base.
+- `29be32d` — fix(storage): scope LeaveRequest/Loan document paths to tenant/company/employee (LeaveDocumentUpload via DocumentEngine covered); upload audit documented.
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (72 tests, 462 assertions)** onboarding/deploy/storage suites.
 
 ---
