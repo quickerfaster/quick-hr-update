@@ -57,6 +57,7 @@
 - `dc70a92` — fix(deploy): guard staging `.env` against production domain (404 fix) + `deploy/env.staging.example` warning + `cpanel_yml_guards_against_wrong_env_on_staging` test.
 - `64a2628` — fix(deploy): separate repo clean sync + docroot asset symlinks (`.cpanel.yml` clone/sync pipeline, generic `public/*` docroot symlinks, legacy `assets`/`bootstrap` links, `DeploymentConfigTest` 16 tests, docs).
 - `8cbfdb5` — fix(deploy): copy docroot static assets instead of symlinks (LiteSpeed 404) — docroot provisioning now `cp -a`/`rsync` copies `public/*` and legacy `assets`/`bootstrap` into each docroot, removes old symlinks; tests/docs updated.
+- `7137fb7` — fix(deploy): create `bootstrap/cache`/storage skeleton before composer/`key:generate` (fixes `PackageManifest` bootstrap/cache missing on fresh sync).
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (62 tests, 411 assertions)** onboarding/deploy suites.
 
 ---
