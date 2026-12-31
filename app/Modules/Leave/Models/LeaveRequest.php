@@ -234,7 +234,8 @@ class LeaveRequest extends Model implements Workflowable, Documentable
      */
     public function getDocumentStoragePath(): string
     {
-        return 'documents/leave_requests/' . $this->id;
+        return app(\App\Support\TenantStoragePathResolver::class)
+            ->resolve('documents/leave_requests/' . $this->id, $this, 'document');
     }
 
     /**

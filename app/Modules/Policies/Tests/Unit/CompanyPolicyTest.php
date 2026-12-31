@@ -187,7 +187,8 @@ class CompanyPolicyTest extends BaseTestCase
 
         $this->assertEquals($policy->id, $policy->getDocumentableId());
         $this->assertEquals('company_policy', $policy->getDocumentType());
-        $this->assertEquals('policies/' . $policy->id, $policy->getDocumentStoragePath());
+        $this->assertStringEndsWith('/policies/' . $policy->id, $policy->getDocumentStoragePath());
+        $this->assertStringStartsWith('tenants/', $policy->getDocumentStoragePath());
         $this->assertIsArray($policy->getDocumentTemplateData());
         $this->assertEquals('Test Policy', $policy->getDocumentTemplateData()['policy_title']);
     }

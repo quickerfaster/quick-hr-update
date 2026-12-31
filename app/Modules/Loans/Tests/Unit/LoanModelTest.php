@@ -426,7 +426,8 @@ class LoanModelTest extends BaseTestCase
 
         $this->assertEquals($loan->id, $loan->getDocumentableId());
         $this->assertEquals('loan_request', $loan->getDocumentType());
-        $this->assertEquals('loans/' . $loan->id, $loan->getDocumentStoragePath());
+        $this->assertStringEndsWith('/loans/' . $loan->id, $loan->getDocumentStoragePath());
+        $this->assertStringStartsWith('tenants/', $loan->getDocumentStoragePath());
         $this->assertIsArray($loan->getDocumentTemplateData());
         $this->assertEquals('LN-2026-00013', $loan->getDocumentTemplateData()['loan_number']);
     }

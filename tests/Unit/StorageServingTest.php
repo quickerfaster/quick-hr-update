@@ -84,6 +84,14 @@ class StorageServingTest extends TestCase
             'TenantStoragePathResolver::class',
             $this->read('app/Modules/Policies/Models/CompanyPolicy.php')
         );
+        $this->assertStringContainsString(
+            'TenantStoragePathResolver::class',
+            $this->read('app/Modules/Leave/Models/LeaveRequest.php')
+        );
+        $this->assertStringContainsString(
+            'TenantStoragePathResolver::class',
+            $this->read('app/Modules/Loans/Models/Loan.php')
+        );
     }
 
     #[Test]

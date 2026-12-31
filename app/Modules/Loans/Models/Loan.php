@@ -118,7 +118,8 @@ class Loan extends Model implements Documentable, Workflowable
 
     public function getDocumentStoragePath(): string
     {
-        return 'loans/' . $this->id;
+        return app(\App\Support\TenantStoragePathResolver::class)
+            ->resolve('loans/' . $this->id, $this, 'document');
     }
 
     public function getDocumentTemplateData(): array
