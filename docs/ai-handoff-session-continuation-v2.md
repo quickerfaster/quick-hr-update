@@ -52,7 +52,7 @@
 - Library fix for the second staging deploy failure: `ui-library` `main` commit `c5e72a2` — fix(discovery): never autoload module Tests files (no-dev deploy fatal). Consuming app commit `dfee6b2` — fix(deploy): pin ui-library discovery no-dev fix + regression test (lock updated to `c5e72a2`, `DeploymentConfigTest` coverage, docs).
 - Note: these are **not yet** on `main`; staging must be verified first. When merging to `main`, keep `main`'s `composer.json` **and `composer.lock`** on the GitHub VCS repo (never commit `C:/Projects/Laravel/ui-library` into `main`).
 - `dc70a92` — fix(deploy): guard staging `.env` against production domain (404 fix) + `deploy/env.staging.example` warning + `cpanel_yml_guards_against_wrong_env_on_staging` test.
-- Separate-repo sync + docroot asset links change (2026-12-31): `.cpanel.yml` clone/sync pipeline + generic `public/*` docroot symlinks + legacy `assets`/`bootstrap` links, `DeploymentConfigTest` updated (16 tests).
+- `64a2628` — fix(deploy): separate repo clean sync + docroot asset symlinks (`.cpanel.yml` clone/sync pipeline, generic `public/*` docroot symlinks, legacy `assets`/`bootstrap` links, `DeploymentConfigTest` 16 tests, docs).
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (62 tests, 401 assertions)** onboarding/deploy suites.
 
 ---
