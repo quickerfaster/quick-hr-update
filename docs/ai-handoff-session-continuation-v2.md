@@ -62,6 +62,7 @@
 - `7137fb7` — fix(deploy): create `bootstrap/cache`/storage skeleton before composer/`key:generate` (fixes `PackageManifest` bootstrap/cache missing on fresh sync).
 - `89a2149` — fix(storage): serve public disk via `/storage/{path}` route when the docroot symlink is not followed (local disk `serve` disabled, Livewire temp dir in skeleton, `StorageServingTest`).
 - `a6a3b46` — feat(storage): tenant/company/employee-scoped upload paths (library `24bf173` resolver contract + app `TenantStoragePath`/`TenantStoragePathResolver`, upload sites wired, tests/docs).
+- `f7daac8` — fix(storage): refine employee/document path resolution — library `34f9ae1` passes form context, resolver falls back to auth employee, loads `employee_number`, maps `hr.document`/`employee-documents` to `documents/` base.
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (72 tests, 458 assertions)** onboarding/deploy/storage suites.
 
 ---
