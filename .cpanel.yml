@@ -193,6 +193,13 @@ deployment:
       fi
       chmod +x "$DEPLOYPATH/worker.sh" 2>/dev/null || true
 
+    # ── 1d. Storage skeleton (must exist before artisan key:generate) ─
+    # Laravel's PackageManifest requires bootstrap/cache to exist before any
+    # artisan command (including key:generate), and storage folders are
+    # excluded from the repository sync.
+    - /bin/echo "Ensuring storage folders..." >> "$LOGFILE"
+    - /bin/sh -c '/bin/mkdir -p "$DEPLOYPATH/storage/framework/cache/data" "$DEPLOYPATH/storage/framework/sessions" "$DEPLOYPATH/storage/framework/views" "$DEPLOYPATH/bootstrap/cache" "$DEPLOYPATH/storage/logs" "$DEPLOYPATH/storage/app/public/uploads/hr.document" "$DEPLOYPATH/storage/app/public/uploads/hr.employee_profile" "$DEPLOYPATH/storage/app/public/documents" >> "$LOGFILE" 2>&1'
+
     # ── 2. Composer install ──────────────────────────────────────────
     # Local dev checkouts (Windows) may reference the path repo
     # (C:/Projects/Laravel/ui-library) in composer.json and/or composer.lock.
@@ -244,11 +251,7 @@ deployment:
         cd "$DEPLOYPATH" && "$PHP_BIN" artisan key:generate --force >> "$LOGFILE" 2>&1
       fi
 
-    # ── 3. Storage skeleton ──────────────────────────────────────────
-    - /bin/echo "Ensuring storage folders..." >> "$LOGFILE"
-    - /bin/sh -c '/bin/mkdir -p "$DEPLOYPATH/storage/framework/cache/data" "$DEPLOYPATH/storage/framework/sessions" "$DEPLOYPATH/storage/framework/views" "$DEPLOYPATH/bootstrap/cache" "$DEPLOYPATH/storage/logs" "$DEPLOYPATH/storage/app/public/uploads/hr.document" "$DEPLOYPATH/storage/app/public/uploads/hr.employee_profile" "$DEPLOYPATH/storage/app/public/documents" >> "$LOGFILE" 2>&1'
-
-    # ── 4. Database migrations + safe central seed ───────────────────
+    # ── 3. Database migrations + safe central seed ───────────────────
     - /bin/echo "Running database migrations..." >> "$LOGFILE"
     - |
       if [ ! -f "$DEPLOYPATH/vendor/autoload.php" ]; then

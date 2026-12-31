@@ -89,6 +89,15 @@ class DeploymentConfigTest extends TestCase
         $this->assertStringContainsString('artisan package:discover', $yml);
         $this->assertStringContainsString('artisan key:generate --force', $yml);
 
+        // Storage/bootstrap cache skeleton must be created before any artisan
+        // command (key:generate fails if bootstrap/cache is missing on a fresh sync).
+        $skeletonPos = strpos($yml, 'Ensuring storage folders...');
+        $keyPos = strpos($yml, 'artisan key:generate --force');
+        $this->assertNotFalse($skeletonPos);
+        $this->assertNotFalse($keyPos);
+        $this->assertLessThan($keyPos, $skeletonPos, 'Storage skeleton must run before key:generate');
+        $this->assertStringContainsString('$DEPLOYPATH/bootstrap/cache', $yml);
+
         // Never run the full dev seeder (default accounts + demo/test data).
         $this->assertStringNotContainsString('db:seed --force', $yml);
         $this->assertStringNotContainsString('UserSeeder', $yml);
