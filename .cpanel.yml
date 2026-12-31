@@ -1,12 +1,25 @@
 deployment:
   tasks:
     # ══════════════════════════════════════════════════════════════════════
-    # WidelyHR — cPanel deploy (DIRECT-CLONE layout)
+    # WidelyHR — cPanel deploy (SEPARATE-REPO + CLEAN SYNC layout)
     #
-    # The repository is cloned directly into the app folder:
-    #   Production : /home/quickerf/widelyhr          (branch: main)
-    #   Staging    : /home/quickerf/widelyhr_staging  (branch: feature/multitenancy
+    # cPanel Git Version Control clones the repository into a dedicated repo
+    # folder (only requires an empty folder on first clone). The application
+    # folder is a plain sync target updated by this script, so deploys never
+    # need the app folder (or .env) to be deleted manually.
+    #
+    # Repository clones (cPanel Git Version Control):
+    #   Production : /home/quickerf/repos/widelyhr          (branch: main)
+    #   Staging    : /home/quickerf/repos/widelyhr_staging  (branch: feature/multitenancy
     #                until it is verified and merged into main)
+    #
+    # Application folders (synced by this script; not git working trees):
+    #   Production : /home/quickerf/widelyhr
+    #   Staging    : /home/quickerf/widelyhr_staging
+    #
+    # Preserved on every sync (never deleted/overwritten):
+    #   .env, .env.backup, .env.bak, storage/, vendor/, bootstrap/cache/,
+    #   public/downloads/* (except index.php), public/build/, public/hot
     #
     # Document roots (outside the app folder; provisioned by this script):
     #   Production : /home/quickerf/public_html/widelyhr.com
@@ -15,42 +28,54 @@ deployment:
     #   Staging    : /home/quickerf/public_html/staging.widelyhr.com
     #                (+ _wildcard_.staging.widelyhr.com if it exists)
     #
-    # .env is NOT tracked — create it in the app folder before the first
+    # Detection: a repo path containing "widelyhr_staging" deploys staging;
+    # anything else deploys production.
+    #
+    # .env is NOT tracked — create it in the APP folder before the first
     # deploy (templates: deploy/env.production.example / env.staging.example).
     # ══════════════════════════════════════════════════════════════════════
 
     # ── 0. Environment detection + logging ────────────────────────────
     - |
-      export DEPLOYPATH="$(pwd)"
+      export REPOPATH="$(pwd)"
       export PHP_BIN=/opt/cpanel/ea-php84/root/usr/bin/php
       if [ ! -x "$PHP_BIN" ]; then export PHP_BIN=ea-php84; fi
       export COMPOSER_BIN=/home/quickerf/composer.phar
       export LOGDIR=/home/quickerf/deploy_logs
       mkdir -p "$LOGDIR"
 
-      case "$DEPLOYPATH" in
-        */widelyhr_staging)
+      case "$REPOPATH" in
+        *widelyhr_staging*)
           export DEPLOY_ENV=staging
+          export DEPLOYPATH=/home/quickerf/widelyhr_staging
           export DOCROOTS="/home/quickerf/public_html/staging.widelyhr.com /home/quickerf/public_html/_wildcard_.staging.widelyhr.com"
           ;;
         *)
           export DEPLOY_ENV=production
+          export DEPLOYPATH=/home/quickerf/widelyhr
           export DOCROOTS="/home/quickerf/public_html/widelyhr.com /home/quickerf/public_html/_wildcard_.widelyhr.com /home/quickerf/public_html/demo.widelyhr.com"
           ;;
       esac
 
       export LOGFILE="$LOGDIR/deploy_${DEPLOY_ENV}_$(date +%Y-%m-%d_%H-%M-%S).log"
-      echo "===== Deployment started at $(date) — env=$DEPLOY_ENV repo=$DEPLOYPATH =====" >> "$LOGFILE"
+      echo "===== Deployment started at $(date) — env=$DEPLOY_ENV repo=$REPOPATH app=$DEPLOYPATH =====" >> "$LOGFILE"
 
     # ── 1. Sanity checks ─────────────────────────────────────────────
     - |
+      if [ "$REPOPATH" = "$DEPLOYPATH" ]; then
+        echo "ERROR: repository folder equals app folder ($REPOPATH). Clone the repo into a separate folder (e.g. /home/quickerf/repos/widelyhr_staging) and keep the app folder as a plain sync target." >> "$LOGFILE"
+        exit 1
+      fi
+      if [ ! -d "$DEPLOYPATH" ]; then
+        echo "ERROR: app folder $DEPLOYPATH does not exist — create it in cPanel before deploying." >> "$LOGFILE"
+        exit 1
+      fi
       if [ ! -f "$DEPLOYPATH/.env" ]; then
         echo "ERROR: $DEPLOYPATH/.env is missing — create it from deploy/env.${DEPLOY_ENV}.example before deploying." >> "$LOGFILE"
         exit 1
       fi
-      if [ ! -f "$DEPLOYPATH/artisan" ]; then
-        echo "ERROR: $DEPLOYPATH/artisan not found — is the repo cloned into this folder?" >> "$LOGFILE"
-        exit 1
+      if [ -d "$DEPLOYPATH/.git" ]; then
+        echo "WARNING: $DEPLOYPATH/.git exists — the app folder should not be a git clone in separate-repo mode. Delete $DEPLOYPATH/.git once migration is complete." >> "$LOGFILE"
       fi
 
       # Guard against copying the wrong .env (e.g. repository root .env.example
@@ -77,9 +102,95 @@ deployment:
         fi
       fi
 
-      echo "Git HEAD: $(cd "$DEPLOYPATH" && /usr/bin/git log -1 --oneline 2>/dev/null || echo n/a)" >> "$LOGFILE"
-      echo "Git changed files: $(cd "$DEPLOYPATH" && /usr/bin/git status --short 2>/dev/null | wc -l)" >> "$LOGFILE"
+    # ── 1b. Pull the repository clone ────────────────────────────────
+    - /bin/echo "Pulling latest changes from GitHub..." >> "$LOGFILE"
+    - |
+      cd "$REPOPATH" || exit 1
+      BRANCH=$(/usr/bin/git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+      echo "Repo branch: ${BRANCH:-unknown}" >> "$LOGFILE"
+      /usr/bin/git pull --ff-only >> "$LOGFILE" 2>&1
+      PULL_EXIT=$?
+      echo "git pull exit code: $PULL_EXIT" >> "$LOGFILE"
+      if [ "$PULL_EXIT" -ne 0 ]; then
+        echo "ERROR: git pull failed in $REPOPATH — aborting deployment." >> "$LOGFILE"
+        exit 1
+      fi
+      echo "Git HEAD: $(/usr/bin/git log -1 --oneline 2>/dev/null || echo n/a)" >> "$LOGFILE"
+      echo "Git changed files: $(/usr/bin/git status --short 2>/dev/null | wc -l)" >> "$LOGFILE"
       echo "PHP: $($PHP_BIN -v 2>&1 | head -n 1)" >> "$LOGFILE"
+
+    # ── 1c. Sync repository files into the app folder ────────────────
+    # Uses rsync --delete with protect-excludes so removed files disappear
+    # while .env, uploads, vendor, caches and build assets are preserved.
+    # Falls back to a clean-copy tar pipeline when rsync is unavailable.
+    - /bin/echo "Syncing repository files to deployment path..." >> "$LOGFILE"
+    - |
+      if [ ! -f "$REPOPATH/artisan" ]; then
+        echo "ERROR: $REPOPATH/artisan not found — is $REPOPATH the repository root?" >> "$LOGFILE"
+        exit 1
+      fi
+
+      if command -v rsync >/dev/null 2>&1; then
+        RSYNC_BIN="$(command -v rsync)"
+      elif [ -x /usr/bin/rsync ]; then
+        RSYNC_BIN=/usr/bin/rsync
+      else
+        RSYNC_BIN=""
+      fi
+
+      if [ -n "$RSYNC_BIN" ]; then
+        echo "Using rsync: $RSYNC_BIN" >> "$LOGFILE"
+        "$RSYNC_BIN" -a --delete \
+          --exclude='/.git/' \
+          --exclude='/.env' \
+          --exclude='/.env.backup' \
+          --exclude='/.env.bak' \
+          --exclude='/.cpanel.yml' \
+          --exclude='/vendor/' \
+          --exclude='/storage/' \
+          --exclude='/bootstrap/cache/' \
+          --exclude='/node_modules/' \
+          --exclude='/public/build/' \
+          --exclude='/public/hot' \
+          --exclude='/public/storage' \
+          --include='/public/downloads/' \
+          --include='/public/downloads/index.php' \
+          --exclude='/public/downloads/*' \
+          "$REPOPATH/" "$DEPLOYPATH/" >> "$LOGFILE" 2>&1
+        SYNC_EXIT=$?
+      else
+        echo "rsync not available — using clean-copy fallback (preserving .env, storage, vendor, bootstrap/cache, public/downloads, public/build)." >> "$LOGFILE"
+        find "$DEPLOYPATH" -mindepth 1 -maxdepth 1 \
+          ! -name '.env' ! -name '.env.backup' ! -name '.env.bak' ! -name '.cpanel.yml' \
+          ! -name 'storage' ! -name 'vendor' ! -name 'bootstrap' ! -name 'public' ! -name 'node_modules' \
+          -exec /bin/rm -rf -- {} + >> "$LOGFILE" 2>&1
+        if [ -d "$DEPLOYPATH/bootstrap" ]; then
+          find "$DEPLOYPATH/bootstrap" -mindepth 1 -maxdepth 1 ! -name 'cache' -exec /bin/rm -rf -- {} + >> "$LOGFILE" 2>&1
+        fi
+        if [ -d "$DEPLOYPATH/public" ]; then
+          find "$DEPLOYPATH/public" -mindepth 1 -maxdepth 1 \
+            ! -name 'downloads' ! -name 'storage' ! -name 'build' \
+            -exec /bin/rm -rf -- {} + >> "$LOGFILE" 2>&1
+        fi
+        (cd "$REPOPATH" && tar -cf - \
+          --exclude='./.git' --exclude='./.env' --exclude='./.env.backup' --exclude='./.env.bak' \
+          --exclude='./.cpanel.yml' --exclude='./vendor' --exclude='./storage' \
+          --exclude='./bootstrap/cache' --exclude='./node_modules' \
+          --exclude='./public/downloads' --exclude='./public/build' --exclude='./public/hot' \
+          --exclude='./public/storage' \
+          .) | (cd "$DEPLOYPATH" && tar -xf -) >> "$LOGFILE" 2>&1
+        SYNC_EXIT=$?
+        if [ -f "$REPOPATH/public/downloads/index.php" ]; then
+          mkdir -p "$DEPLOYPATH/public/downloads"
+          cp -f "$REPOPATH/public/downloads/index.php" "$DEPLOYPATH/public/downloads/index.php" >> "$LOGFILE" 2>&1
+        fi
+      fi
+
+      echo "sync exit code: $SYNC_EXIT" >> "$LOGFILE"
+      if [ "$SYNC_EXIT" -ne 0 ] || [ ! -f "$DEPLOYPATH/artisan" ]; then
+        echo "ERROR: repository sync failed or $DEPLOYPATH/artisan is missing — aborting deployment." >> "$LOGFILE"
+        exit 1
+      fi
       chmod +x "$DEPLOYPATH/worker.sh" 2>/dev/null || true
 
     # ── 2. Composer install ──────────────────────────────────────────
@@ -161,7 +272,10 @@ deployment:
 
     # ── 6. Provision document roots ──────────────────────────────────
     # Wrapper index.php + Laravel rewrite rules (appended after cPanel's
-    # handler block) + storage/assets symlinks.
+    # handler block) + symlinks for every public asset (vendor, downloads,
+    # images, favicon.ico, robots.txt, build, ...). Legacy layouts also load
+    # /assets and /bootstrap at the docroot root, so link those to the
+    # ui-library asset trees as well.
     - /bin/echo "Provisioning document roots..." >> "$LOGFILE"
     - |
       for DOCROOT in $DOCROOTS; do
@@ -185,16 +299,31 @@ deployment:
 
         if [ ! -e "$DOCROOT/storage" ] && [ ! -L "$DOCROOT/storage" ]; then
           ln -sfn "$DEPLOYPATH/storage/app/public" "$DOCROOT/storage"
+          echo "Linked docroot $DOCROOT/storage -> $DEPLOYPATH/storage/app/public" >> "$LOGFILE"
         fi
 
-        for item in downloads images favicon.ico robots.txt; do
-          if [ -e "$DEPLOYPATH/public/$item" ] && [ ! -e "$DOCROOT/$item" ] && [ ! -L "$DOCROOT/$item" ]; then
-            ln -sfn "$DEPLOYPATH/public/$item" "$DOCROOT/$item"
+        # Link every top-level entry of the app's public/ directory.
+        for ITEM in "$DEPLOYPATH"/public/* "$DEPLOYPATH"/public/.[!.]*; do
+          [ -e "$ITEM" ] || [ -L "$ITEM" ] || continue
+          NAME="$(basename "$ITEM")"
+          case "$NAME" in
+            index.php|.htaccess|storage|.gitignore|.user.ini|hot) continue ;;
+          esac
+          if [ ! -e "$DOCROOT/$NAME" ] && [ ! -L "$DOCROOT/$NAME" ]; then
+            ln -sfn "$ITEM" "$DOCROOT/$NAME"
+            echo "Linked docroot $DOCROOT/$NAME -> $ITEM" >> "$LOGFILE"
           fi
         done
 
-        if [ -e "$DEPLOYPATH/public/build" ] && [ ! -e "$DOCROOT/build" ] && [ ! -L "$DOCROOT/build" ]; then
-          ln -sfn "$DEPLOYPATH/public/build" "$DOCROOT/build"
+        # Legacy layouts (app-layout/base-layout) request /assets and /bootstrap
+        # at the docroot root; point them at the published ui-library assets.
+        if [ -d "$DEPLOYPATH/public/vendor/ui-library/assets" ] && [ ! -e "$DOCROOT/assets" ] && [ ! -L "$DOCROOT/assets" ]; then
+          ln -sfn "$DEPLOYPATH/public/vendor/ui-library/assets" "$DOCROOT/assets"
+          echo "Linked docroot $DOCROOT/assets -> $DEPLOYPATH/public/vendor/ui-library/assets" >> "$LOGFILE"
+        fi
+        if [ -d "$DEPLOYPATH/public/vendor/ui-library/bootstrap" ] && [ ! -e "$DOCROOT/bootstrap" ] && [ ! -L "$DOCROOT/bootstrap" ]; then
+          ln -sfn "$DEPLOYPATH/public/vendor/ui-library/bootstrap" "$DOCROOT/bootstrap"
+          echo "Linked docroot $DOCROOT/bootstrap -> $DEPLOYPATH/public/vendor/ui-library/bootstrap" >> "$LOGFILE"
         fi
 
         echo "Docroot provisioned: $DOCROOT" >> "$LOGFILE"

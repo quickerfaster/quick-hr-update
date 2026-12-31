@@ -1,11 +1,16 @@
 # Storage & File Upload Deployment (cPanel)
 
-> **Update (2026-12-30) — new WidelyHR layout:** the old `agriwatts`/`quick_hr`
+> **Update (2026-12-31) — new WidelyHR layout:** the old `agriwatts`/`quick_hr`
 > paths below are legacy. The current cPanel deployment uses `/home/quickerf/widelyhr`
-> (production) and `/home/quickerf/widelyhr_staging` (staging) with separate
-> docroots under `public_html/{widelyhr.com,_wildcard_.widelyhr.com,demo.widelyhr.com,staging.widelyhr.com}`.
-> `.cpanel.yml` (direct-clone) now creates `$DOCROOT/storage → $DEPLOYPATH/storage/app/public`
-> plus `downloads`/`images`/`favicon.ico`/`robots.txt` symlinks automatically.
+> (production) and `/home/quickerf/widelyhr_staging` (staging) as app sync targets,
+> with repository clones in `/home/quickerf/repos/widelyhr` and
+> `/home/quickerf/repos/widelyhr_staging`, and separate docroots under
+> `public_html/{widelyhr.com,_wildcard_.widelyhr.com,demo.widelyhr.com,staging.widelyhr.com}`.
+> `.cpanel.yml` (separate-repo + clean sync) creates `$DOCROOT/storage → $DEPLOYPATH/storage/app/public`
+> and symlinks every top-level entry of `$DEPLOYPATH/public` (`vendor`, `downloads`,
+> `images`, `favicon.ico`, `robots.txt`, `build`, …) into the docroot, plus
+> `assets → public/vendor/ui-library/assets` and `bootstrap → public/vendor/ui-library/bootstrap`
+> for legacy layouts. The `vendor` link is required for UI-library CSS/JS/fonts.
 > See `docs/project/cpanel-deployment-readiness.md` §6–§7. The scripts in
 > `scripts/` are kept as legacy diagnostics.
 

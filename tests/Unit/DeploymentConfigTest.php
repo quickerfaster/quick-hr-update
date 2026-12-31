@@ -6,9 +6,10 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Tests the cPanel direct-clone deployment configuration:
- *   - .cpanel.yml (env-aware paths, safe pipeline, docroot provisioning,
- *     local-path composer handling for feature branches),
+ * Tests the cPanel separate-repo deployment configuration:
+ *   - .cpanel.yml (separate repo clone → clean sync into app folder,
+ *     preserved .env/uploads/vendor/caches, staging guards, docroot asset
+ *     symlinks, local-path composer handling for feature branches),
  *   - worker.sh (script-relative project dir),
  *   - deploy/docroot templates (production/staging index.php + rewrite rules),
  *   - deploy/env.*.example (quickerf_ databases, tenancy values, staging demo off),
@@ -25,22 +26,54 @@ class DeploymentConfigTest extends TestCase
     // =================================================================
 
     #[Test]
-    public function cpanel_yml_uses_direct_clone_paths()
+    public function cpanel_yml_uses_separate_repo_and_clean_sync_layout()
     {
         $yml = $this->read('.cpanel.yml');
 
-        $this->assertStringContainsString('export DEPLOYPATH="$(pwd)"', $yml);
-        $this->assertStringContainsString('/home/quickerf/widelyhr_staging', $yml);
+        // Repository clone is separate from the app folder.
+        $this->assertStringContainsString('export REPOPATH="$(pwd)"', $yml);
+        $this->assertStringContainsString('/home/quickerf/repos/widelyhr_staging', $yml);
+        $this->assertStringContainsString('/home/quickerf/repos/widelyhr', $yml);
+        $this->assertStringContainsString('export DEPLOYPATH=/home/quickerf/widelyhr_staging', $yml);
+        $this->assertStringContainsString('export DEPLOYPATH=/home/quickerf/widelyhr', $yml);
         $this->assertStringContainsString('/home/quickerf/public_html/widelyhr.com', $yml);
         $this->assertStringContainsString('/home/quickerf/public_html/_wildcard_.widelyhr.com', $yml);
         $this->assertStringContainsString('/home/quickerf/public_html/demo.widelyhr.com', $yml);
         $this->assertStringContainsString('/home/quickerf/public_html/staging.widelyhr.com', $yml);
 
-        // Old separate-repo/copy pipeline is gone.
-        $this->assertStringNotContainsString('REPOPATH', $yml);
+        // Refuses to run when the repo was cloned directly into the app folder.
+        $this->assertStringContainsString('if [ "$REPOPATH" = "$DEPLOYPATH" ]', $yml);
+        $this->assertStringContainsString('repository folder equals app folder', $yml);
+        $this->assertStringContainsString('$DEPLOYPATH/.git exists', $yml);
+
+        // Pulls the repo clone, then syncs into the app folder.
+        $this->assertStringContainsString('/usr/bin/git pull --ff-only', $yml);
+        $this->assertStringContainsString('git pull exit code:', $yml);
+        $this->assertStringContainsString('RSYNC_BIN', $yml);
+        $this->assertStringContainsString('-a --delete', $yml);
+        $this->assertStringContainsString('tar -cf -', $yml); // fallback when rsync is unavailable
+        $this->assertStringContainsString('sync exit code:', $yml);
+
+        // Protected files/directories on sync.
+        foreach ([
+            "--exclude='/.env'",
+            "--exclude='/.env.backup'",
+            "--exclude='/.env.bak'",
+            "--exclude='/.cpanel.yml'",
+            "--exclude='/vendor/'",
+            "--exclude='/storage/'",
+            "--exclude='/bootstrap/cache/'",
+            "--exclude='/public/build/'",
+            "--exclude='/public/storage'",
+            "--include='/public/downloads/index.php'",
+            "--exclude='/public/downloads/*'",
+        ] as $pattern) {
+            $this->assertStringContainsString($pattern, $yml, "Missing sync protection: {$pattern}");
+        }
+
+        // Old unrelated deployment paths must stay gone.
         $this->assertStringNotContainsString('/home/quickerf/quick_hr', $yml);
         $this->assertStringNotContainsString('agriwatts', $yml);
-        $this->assertStringNotContainsString('git pull', $yml);
     }
 
     #[Test]
@@ -67,7 +100,7 @@ class DeploymentConfigTest extends TestCase
     }
 
     #[Test]
-    public function cpanel_yml_provisions_document_roots()
+    public function cpanel_yml_provisions_document_roots_with_asset_symlinks()
     {
         $yml = $this->read('.cpanel.yml');
 
@@ -76,7 +109,15 @@ class DeploymentConfigTest extends TestCase
         $this->assertStringContainsString('deploy/docroot/htaccess-laravel.conf', $yml);
         $this->assertStringContainsString('BEGIN WidelyHR Laravel', $yml);
         $this->assertStringContainsString('ln -sfn "$DEPLOYPATH/storage/app/public" "$DOCROOT/storage"', $yml);
-        $this->assertStringContainsString('for item in downloads images favicon.ico robots.txt', $yml);
+
+        // Every top-level public entry is linked (vendor, downloads, images,
+        // favicon.ico, robots.txt, build) — missing vendor caused unstyled pages.
+        $this->assertStringContainsString('for ITEM in "$DEPLOYPATH"/public/*', $yml);
+        $this->assertStringContainsString('ln -sfn "$ITEM" "$DOCROOT/$NAME"', $yml);
+
+        // Legacy app-layout/base-layout request /assets and /bootstrap directly.
+        $this->assertStringContainsString('public/vendor/ui-library/assets', $yml);
+        $this->assertStringContainsString('public/vendor/ui-library/bootstrap', $yml);
     }
 
     #[Test]
