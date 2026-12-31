@@ -285,9 +285,10 @@ class LoanRequestForm extends Component
 
         try {
             $filename = time() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $this->newFile->getClientOriginalName());
-            $path = 'loans/temp/' . $filename;
+            $folder = app(\App\Support\TenantStoragePathResolver::class)
+                ->resolve('loans/temp', $this->draftLoan ?? null, 'document');
 
-            $storedPath = $this->newFile->storeAs('loans/temp', $filename, 'public');
+            $storedPath = $this->newFile->storeAs($folder, $filename, 'public');
 
             $document = Document::create([
                 'documentable_type' => Loan::class,

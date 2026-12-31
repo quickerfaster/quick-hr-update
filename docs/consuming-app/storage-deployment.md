@@ -44,6 +44,20 @@ Laravel app:    /home/quickerf/quick_hr/
 
 The deploy script already preserves `storage/` and `.cpanel.yml` across deploys.
 
+## Tenant-scoped upload paths
+All public uploads are prefixed with the tenant database, company and employee:
+
+```
+tenants/{database_name}/companies/{company_id}-{subdomain}/employees/{employee_id}-{employee_number}/uploads/{configKey}/...
+tenants/{database_name}/companies/{company_id}-{subdomain}/employees/{employee_id}-{employee_number}/documents/...
+```
+
+- Immutable keys: `database_name`, `company_id`, `employee_id`.
+- Human-readable suffixes: `subdomain`, `employee_number` (optional; safe if renamed).
+- `App\Support\TenantStoragePath` builds the path; `App\Support\TenantStoragePathResolver` implements the library `StoragePathResolver` contract (registered in `AppServiceProvider` and `config/ui-library.php`).
+- The library's `DataTableForm`, `WizardForm`, `TempImageUploadController`, plus app `Step4Documents`, `LoanRequestForm`, `Employee::getDocumentStoragePath` and `CompanyPolicy::getDocumentStoragePath` all use the resolver.
+- Existing files uploaded before this change keep working at their old paths; new uploads use the prefixed layout. Production has no files yet.
+
 ## Public storage serving fallback (LiteSpeed/cPanel)
 On this host LiteSpeed does **not** follow the docroot `storage` symlink (the same reason the `vendor` asset symlinks returned 404). Uploads are still written to `storage/app/public/...`, but `asset('storage/...')` URLs would 404.
 

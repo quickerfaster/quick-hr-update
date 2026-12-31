@@ -165,16 +165,13 @@ class Step4Documents extends Component
         }
 
         try {
-            // Build storage path: documents/{employee_id}/timestamp_originalname
+            // Build tenant/company/employee-scoped storage path.
             $filename = time() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $this->newFile->getClientOriginalName());
-            $path = $this->storagePath . '/' . $this->employee->getKey() . '/' . $filename;
+            $folder = app(\App\Support\TenantStoragePathResolver::class)
+                ->resolve('documents', $this->employee, 'document');
 
             // Store the file
-            $storedPath = $this->newFile->storeAs(
-                $this->storagePath . '/' . $this->employee->getKey(),
-                $filename,
-                $this->disk
-            );
+            $storedPath = $this->newFile->storeAs($folder, $filename, $this->disk);
 
             // Create polymorphic document record
             $document = Document::create([

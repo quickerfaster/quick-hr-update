@@ -3,6 +3,17 @@
 return [
     /*
     |--------------------------------------------------------------------------
+    | Storage Paths
+    |--------------------------------------------------------------------------
+    | Prefix uploads with tenant database / company / employee segments.
+    | See App\Support\TenantStoragePathResolver and App\Support\TenantStoragePath.
+    */
+    'storage' => [
+        'path_resolver' => \App\Support\TenantStoragePathResolver::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Module Registry
     |--------------------------------------------------------------------------
     | Defines all known modules. Core modules are shipped with the package.

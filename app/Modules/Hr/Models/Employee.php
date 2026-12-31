@@ -140,7 +140,8 @@ class Employee extends Model implements Documentable, Invitable
 
     public function getDocumentStoragePath(): string
     {
-        return 'employee-documents';
+        return app(\App\Support\TenantStoragePathResolver::class)
+            ->resolve('employee-documents', $this, 'document');
     }
 
     public function getDocumentTemplateData(): array

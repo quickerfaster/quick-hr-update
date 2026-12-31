@@ -104,7 +104,8 @@ class CompanyPolicy extends Model implements Documentable
 
     public function getDocumentStoragePath(): string
     {
-        return 'policies/' . $this->id;
+        return app(\App\Support\TenantStoragePathResolver::class)
+            ->resolve('policies/' . $this->id, $this, 'document');
     }
 
     public function getDocumentTemplateData(): array

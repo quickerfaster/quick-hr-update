@@ -19,6 +19,11 @@ class AppServiceProvider extends ServiceProvider
             \QuickerFaster\UILibrary\Contracts\Notifications\TemplateVariableRegistry::class,
             \App\Services\NotificationVariableRegistry::class
         );
+
+        // Prefix all library uploads with tenant/company/employee paths.
+        config([
+            'ui-library.storage.path_resolver' => \App\Support\TenantStoragePathResolver::class,
+        ]);
     }
 
     /**

@@ -50,6 +50,55 @@ class StorageServingTest extends TestCase
         $this->assertStringContainsString('storage/app/public/documents', $yml);
     }
 
+    #[Test]
+    public function tenant_storage_path_resolver_is_registered_and_used()
+    {
+        $provider = $this->read('app/Providers/AppServiceProvider.php');
+        $resolver = $this->read('app/Support/TenantStoragePathResolver.php');
+        $builder = $this->read('app/Support/TenantStoragePath.php');
+
+        $this->assertStringContainsString("'ui-library.storage.path_resolver'", $provider);
+        $this->assertStringContainsString('TenantStoragePathResolver::class', $provider);
+
+        $this->assertStringContainsString('implements StoragePathResolver', $resolver);
+        $this->assertStringContainsString('TenantStoragePath::build', $resolver);
+
+        $this->assertStringContainsString('tenants', $builder);
+        $this->assertStringContainsString('companies', $builder);
+        $this->assertStringContainsString('employees', $builder);
+
+        // App upload sites must use the resolver.
+        $this->assertStringContainsString(
+            'TenantStoragePathResolver::class',
+            $this->read('app/Modules/Hr/Http/Livewire/Onboarding/Steps/Step4Documents.php')
+        );
+        $this->assertStringContainsString(
+            'TenantStoragePathResolver::class',
+            $this->read('app/Modules/Loans/Http/Livewire/LoanRequestForm.php')
+        );
+        $this->assertStringContainsString(
+            'TenantStoragePathResolver::class',
+            $this->read('app/Modules/Hr/Models/Employee.php')
+        );
+        $this->assertStringContainsString(
+            'TenantStoragePathResolver::class',
+            $this->read('app/Modules/Policies/Models/CompanyPolicy.php')
+        );
+    }
+
+    #[Test]
+    public function library_storage_path_resolver_contract_is_available()
+    {
+        $this->assertTrue(
+            interface_exists(\QuickerFaster\UILibrary\Contracts\StoragePathResolver::class),
+            'Library StoragePathResolver contract must be autoloadable'
+        );
+        $this->assertTrue(
+            class_exists(\QuickerFaster\UILibrary\Support\StoragePath::class),
+            'Library StoragePath helper must be autoloadable'
+        );
+    }
+
     private function basePath(): string
     {
         return dirname(__DIR__, 2);
