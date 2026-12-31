@@ -100,7 +100,7 @@ class DeploymentConfigTest extends TestCase
     }
 
     #[Test]
-    public function cpanel_yml_provisions_document_roots_with_asset_symlinks()
+    public function cpanel_yml_provisions_document_roots_with_copied_assets()
     {
         $yml = $this->read('.cpanel.yml');
 
@@ -110,10 +110,16 @@ class DeploymentConfigTest extends TestCase
         $this->assertStringContainsString('BEGIN WidelyHR Laravel', $yml);
         $this->assertStringContainsString('ln -sfn "$DEPLOYPATH/storage/app/public" "$DOCROOT/storage"', $yml);
 
-        // Every top-level public entry is linked (vendor, downloads, images,
-        // favicon.ico, robots.txt, build) — missing vendor caused unstyled pages.
+        // Public assets are copied (not symlinked) into the docroot: LiteSpeed
+        // returned Laravel 404s for symlinked asset trees even with valid targets.
         $this->assertStringContainsString('for ITEM in "$DEPLOYPATH"/public/*', $yml);
-        $this->assertStringContainsString('ln -sfn "$ITEM" "$DOCROOT/$NAME"', $yml);
+        $this->assertStringContainsString('copy_asset_path()', $yml);
+        $this->assertStringContainsString('cp -a "$SRC" "$DST"', $yml);
+        $this->assertStringContainsString('if [ -L "$DST" ]; then rm -f "$DST"', $yml);
+        $this->assertStringContainsString('rm -rf "$DST"', $yml);
+        $this->assertStringContainsString('"$RSYNC_BIN" -a --delete "$SRC/" "$DST/"', $yml);
+        $this->assertStringContainsString('Copied docroot asset:', $yml);
+        $this->assertStringNotContainsString('ln -sfn "$ITEM" "$DOCROOT/$NAME"', $yml);
 
         // Legacy app-layout/base-layout request /assets and /bootstrap directly.
         $this->assertStringContainsString('public/vendor/ui-library/assets', $yml);

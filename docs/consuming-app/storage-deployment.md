@@ -7,10 +7,13 @@
 > `/home/quickerf/repos/widelyhr_staging`, and separate docroots under
 > `public_html/{widelyhr.com,_wildcard_.widelyhr.com,demo.widelyhr.com,staging.widelyhr.com}`.
 > `.cpanel.yml` (separate-repo + clean sync) creates `$DOCROOT/storage → $DEPLOYPATH/storage/app/public`
-> and symlinks every top-level entry of `$DEPLOYPATH/public` (`vendor`, `downloads`,
-> `images`, `favicon.ico`, `robots.txt`, `build`, …) into the docroot, plus
-> `assets → public/vendor/ui-library/assets` and `bootstrap → public/vendor/ui-library/bootstrap`
-> for legacy layouts. The `vendor` link is required for UI-library CSS/JS/fonts.
+> and **copies** every top-level entry of `$DEPLOYPATH/public` (`vendor`, `downloads`,
+> `images`, `favicon.ico`, `robots.txt`, `build`, …) into the docroot, plus copies
+> `public/vendor/ui-library/assets` → `$DOCROOT/assets` and
+> `public/vendor/ui-library/bootstrap` → `$DOCROOT/bootstrap` for legacy layouts.
+> Copying is required for the static asset trees because LiteSpeed returned Laravel
+> 404s for symlinked `vendor`/`assets`/`bootstrap` links even with valid targets.
+> `storage` remains a symlink for runtime uploads.
 > See `docs/project/cpanel-deployment-readiness.md` §6–§7. The scripts in
 > `scripts/` are kept as legacy diagnostics.
 

@@ -302,30 +302,75 @@ deployment:
           echo "Linked docroot $DOCROOT/storage -> $DEPLOYPATH/storage/app/public" >> "$LOGFILE"
         fi
 
-        # Link every top-level entry of the app's public/ directory.
+        # Copy (not symlink) every top-level entry of the app's public/
+        # directory into the docroot. LiteSpeed/cPanel returned Laravel 404s
+        # for symlinked asset trees even though the symlink targets were valid
+        # (the rewrite condition did not treat them as existing files), so real
+        # files must live in the docroot.
+        if [ -n "${RSYNC_BIN:-}" ] && [ -x "$RSYNC_BIN" ]; then
+          :
+        elif [ -x /usr/bin/rsync ]; then
+          RSYNC_BIN=/usr/bin/rsync
+        else
+          RSYNC_BIN=""
+        fi
+
+        copy_asset_path() {
+          SRC="$1"
+          DST="$2"
+          if [ -L "$DST" ]; then rm -f "$DST" >> "$LOGFILE" 2>&1; fi
+          if [ -d "$SRC" ]; then
+            if [ -n "$RSYNC_BIN" ] && [ -x "$RSYNC_BIN" ]; then
+              mkdir -p "$DST"
+              "$RSYNC_BIN" -a --delete "$SRC/" "$DST/" >> "$LOGFILE" 2>&1
+            else
+              rm -rf "$DST" >> "$LOGFILE" 2>&1
+              cp -a "$SRC" "$DST" >> "$LOGFILE" 2>&1
+            fi
+          else
+            rm -f "$DST" >> "$LOGFILE" 2>&1
+            cp -a "$SRC" "$DST" >> "$LOGFILE" 2>&1
+          fi
+        }
+
         for ITEM in "$DEPLOYPATH"/public/* "$DEPLOYPATH"/public/.[!.]*; do
           [ -e "$ITEM" ] || [ -L "$ITEM" ] || continue
           NAME="$(basename "$ITEM")"
           case "$NAME" in
             index.php|.htaccess|storage|.gitignore|.user.ini|hot) continue ;;
           esac
-          if [ ! -e "$DOCROOT/$NAME" ] && [ ! -L "$DOCROOT/$NAME" ]; then
-            ln -sfn "$ITEM" "$DOCROOT/$NAME"
-            echo "Linked docroot $DOCROOT/$NAME -> $ITEM" >> "$LOGFILE"
+          DST="$DOCROOT/$NAME"
+          copy_asset_path "$ITEM" "$DST"
+          COPY_EXIT=$?
+          if [ "$COPY_EXIT" -ne 0 ]; then
+            echo "WARNING: failed to copy docroot asset $ITEM -> $DST (exit $COPY_EXIT)" >> "$LOGFILE"
+          else
+            echo "Copied docroot asset: $DST <- $ITEM" >> "$LOGFILE"
           fi
         done
 
         # Legacy layouts (app-layout/base-layout) request /assets and /bootstrap
-        # at the docroot root; point them at the published ui-library assets.
-        if [ -d "$DEPLOYPATH/public/vendor/ui-library/assets" ] && [ ! -e "$DOCROOT/assets" ] && [ ! -L "$DOCROOT/assets" ]; then
-          ln -sfn "$DEPLOYPATH/public/vendor/ui-library/assets" "$DOCROOT/assets"
-          echo "Linked docroot $DOCROOT/assets -> $DEPLOYPATH/public/vendor/ui-library/assets" >> "$LOGFILE"
+        # at the docroot root; copy the published ui-library asset trees there.
+        if [ -d "$DEPLOYPATH/public/vendor/ui-library/assets" ]; then
+          copy_asset_path "$DEPLOYPATH/public/vendor/ui-library/assets" "$DOCROOT/assets"
+          COPY_EXIT=$?
+          if [ "$COPY_EXIT" -ne 0 ]; then
+            echo "WARNING: failed to copy legacy assets tree to $DOCROOT/assets (exit $COPY_EXIT)" >> "$LOGFILE"
+          else
+            echo "Copied docroot asset: $DOCROOT/assets <- $DEPLOYPATH/public/vendor/ui-library/assets" >> "$LOGFILE"
+          fi
         fi
-        if [ -d "$DEPLOYPATH/public/vendor/ui-library/bootstrap" ] && [ ! -e "$DOCROOT/bootstrap" ] && [ ! -L "$DOCROOT/bootstrap" ]; then
-          ln -sfn "$DEPLOYPATH/public/vendor/ui-library/bootstrap" "$DOCROOT/bootstrap"
-          echo "Linked docroot $DOCROOT/bootstrap -> $DEPLOYPATH/public/vendor/ui-library/bootstrap" >> "$LOGFILE"
+        if [ -d "$DEPLOYPATH/public/vendor/ui-library/bootstrap" ]; then
+          copy_asset_path "$DEPLOYPATH/public/vendor/ui-library/bootstrap" "$DOCROOT/bootstrap"
+          COPY_EXIT=$?
+          if [ "$COPY_EXIT" -ne 0 ]; then
+            echo "WARNING: failed to copy legacy bootstrap tree to $DOCROOT/bootstrap (exit $COPY_EXIT)" >> "$LOGFILE"
+          else
+            echo "Copied docroot asset: $DOCROOT/bootstrap <- $DEPLOYPATH/public/vendor/ui-library/bootstrap" >> "$LOGFILE"
+          fi
         fi
 
+        unset -f copy_asset_path
         echo "Docroot provisioned: $DOCROOT" >> "$LOGFILE"
       done
 
