@@ -61,6 +61,7 @@
 - `8cbfdb5` — fix(deploy): copy docroot static assets instead of symlinks (LiteSpeed 404) — docroot provisioning now `cp -a`/`rsync` copies `public/*` and legacy `assets`/`bootstrap` into each docroot, removes old symlinks; tests/docs updated.
 - `7137fb7` — fix(deploy): create `bootstrap/cache`/storage skeleton before composer/`key:generate` (fixes `PackageManifest` bootstrap/cache missing on fresh sync).
 - `89a2149` — fix(storage): serve public disk via `/storage/{path}` route when the docroot symlink is not followed (local disk `serve` disabled, Livewire temp dir in skeleton, `StorageServingTest`).
+- `a6a3b46` — feat(storage): tenant/company/employee-scoped upload paths (library `24bf173` resolver contract + app `TenantStoragePath`/`TenantStoragePathResolver`, upload sites wired, tests/docs).
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (71 tests, 452 assertions)** onboarding/deploy/storage suites.
 
 ---
