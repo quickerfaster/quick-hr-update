@@ -286,3 +286,20 @@ Guards added with the pipeline:
    - enable/validate SPF + DKIM + DMARC for the sending domain in cPanel → Email Deliverability, and align `MAIL_FROM_ADDRESS` with the app domain (e.g. `no-reply@widelyhr.com`), or
    - switch to a transactional provider (Mailgun/Postmark/SES/SendGrid/Brevo) with domain authentication and set `MAIL_MAILER=smtp` + provider host/port/credentials.
    Verify with cPanel → Track Delivery and a mail-tester.com score; ask test recipients to mark "Not spam" while the domain warms up.
+
+---
+
+## 9. Tenant permission seeding (fixed)
+
+**Symptom:** `/admin/access-control-management` on a tenant subdomain returns **500** with `Spatie\Permission\Exceptions\PermissionDoesNotExist: There is no permission named 'clock_in' for guard 'web'`.
+
+**Cause:** Tenant provisioning (`ProvisionAccount`) creates roles but never seeded the module permission **names** — including per-module `extra` permissions such as `clock_in` (Attendance). [`AccessControlManager`](../ui-library/src/Http/Livewire/AccessControls/AccessControlManager.php:187) calls `Role::hasPermissionTo()` for every configured permission, which throws when the row is missing. (The `company_admin` gate bypass does not help here — `hasPermissionTo()` reads the role's permission rows, not the gate.)
+
+**Fix (three parts):**
+1. **`tenants:seed-permissions` command** ([`app/Console/Commands/TenantsSeedPermissions.php`](../app/Console/Commands/TenantsSeedPermissions.php)) — seeds the full permission set into every assigned tenant DB (idempotent). Options: `--database=NAME`, `--available`.
+2. **Deploy step** — `.cpanel.yml` runs `artisan tenants:seed-permissions` after the central `ProductionSeeder`, so every deploy repairs/refreshes all tenant DBs.
+3. **Provisioning** — `ProvisionAccount` now seeds permissions into the new tenant DB after the main transaction commits (failure-safe; the deploy step is the backstop).
+
+**To repair an existing tenant now:** redeploy (the deploy step runs automatically), or run `php artisan tenants:seed-permissions` from the app folder if you have CLI access.
+
+**Follow-up (not yet done):** tenant roles (`hr_manager`, `supervisor`, `recruiter`, `payroll_officer`) are created without their permission assignments — `HrRoleSeeder` is not run during provisioning. `company_admin` works via the `Gate::before` bypass. Consider running `HrRoleSeeder` (or an equivalent) against tenant DBs so those roles get their permissions.

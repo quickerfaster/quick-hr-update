@@ -264,6 +264,14 @@ deployment:
     - /bin/echo "Seeding central platform data (roles, permissions, super admin from env)..." >> "$LOGFILE"
     - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" -d memory_limit=512M artisan db:seed --class=ProductionSeeder --force >> "$LOGFILE" 2>&1'
 
+    # ── 3b. Seed module permission names into every tenant database ──
+    # Tenant provisioning creates roles but never seeds the module permission
+    # names (including per-module `extra` permissions such as `clock_in`).
+    # Without them the AccessControlManager UI throws PermissionDoesNotExist
+    # (500) on /admin/access-control-management. Idempotent; safe to re-run.
+    - /bin/echo "Seeding tenant permission names..." >> "$LOGFILE"
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" -d memory_limit=512M artisan tenants:seed-permissions >> "$LOGFILE" 2>&1'
+
     # ── 5. Caches + package discovery + tenant model-config cache ────
     - /bin/echo "Running Artisan post-deploy tasks..." >> "$LOGFILE"
     - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" artisan config:clear >> "$LOGFILE" 2>&1'
