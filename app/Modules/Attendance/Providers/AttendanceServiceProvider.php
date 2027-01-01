@@ -36,6 +36,11 @@ class AttendanceServiceProvider extends ServiceProvider
             $this->loadViewsFrom($viewsPath, 'attendance');
         }
 
-        $this->loadRoutesFrom(__DIR__ . '/../Routes/web.php');
+        // Load with the `web` middleware group so tenant resolution
+        // (ResolveTenant), sessions and CSRF apply. loadRoutesFrom() registers
+        // the routes with NO middleware, which overwrote the library's `web`
+        // registration and left the /api/* routes without ResolveTenant — so
+        // the tenant database was never switched and clock-app login failed.
+        \Route::middleware('web')->group(__DIR__ . '/../Routes/web.php');
     }
 }

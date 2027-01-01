@@ -47,7 +47,7 @@ class PayrollServiceProvider extends ServiceProvider
             $this->loadViewsFrom($viewsPath, 'payroll');
         }
 
-        $this->loadRoutesFrom(__DIR__ . '/../Routes/web.php');
+        \Route::middleware('web')->group(__DIR__ . '/../Routes/web.php');
 
         // Register Payroll Livewire components
         Livewire::component('qf.payroll-run-detail', \App\Modules\Payroll\Http\Livewire\Payroll\PayrollRunDetail::class);

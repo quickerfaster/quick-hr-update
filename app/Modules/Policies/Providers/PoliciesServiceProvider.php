@@ -35,7 +35,7 @@ class PoliciesServiceProvider extends ServiceProvider
             $this->loadViewsFrom($viewsPath, 'policies');
         }
 
-        $this->loadRoutesFrom(__DIR__ . '/../Routes/web.php');
+        \Route::middleware('web')->group(__DIR__ . '/../Routes/web.php');
 
         // Custom DataTable for policy row actions (Publish, Archive)
         Livewire::component('qf.policies.data-table', \App\Modules\Policies\Http\Livewire\PolicyDataTable::class);

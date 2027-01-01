@@ -54,7 +54,7 @@ class HrsServiceProvider extends ServiceProvider
     {
         // Load HR module routes (must happen before registerOnboardingSteps
         // so that route() resolution can find the onboarding route names).
-        $this->loadRoutesFrom(__DIR__ . '/../Routes/web.php');
+        \Route::middleware('web')->group(__DIR__ . '/../Routes/web.php');
 
         // Register HR-specific Livewire components
         Livewire::component('qf.employee-detail', \App\Modules\Hr\Http\Livewire\EmployeeDetail::class);

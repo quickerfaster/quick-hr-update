@@ -33,7 +33,7 @@ class HolidayServiceProvider extends ServiceProvider
             $this->loadViewsFrom($viewsPath, 'holiday');
         }
 
-        $this->loadRoutesFrom(__DIR__ . '/../Routes/web.php');
+        \Route::middleware('web')->group(__DIR__ . '/../Routes/web.php');
 
         // Register console commands
         $this->commands([

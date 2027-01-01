@@ -36,7 +36,7 @@ class OrganizationServiceProvider extends ServiceProvider
             $this->loadViewsFrom($viewsPath, 'organization');
         }
 
-        $this->loadRoutesFrom(__DIR__ . '/../Routes/web.php');
+        \Route::middleware('web')->group(__DIR__ . '/../Routes/web.php');
 
         Livewire::component('qf.user-company-assignment', UserCompanyAssignment::class);
     }

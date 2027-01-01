@@ -336,6 +336,44 @@ class TenantMiddlewareTest extends TestCase
     }
 
     // =================================================================
+    // Module routes must load with the `web` middleware group
+    // =================================================================
+
+    #[Test]
+    public function module_providers_load_routes_with_the_web_middleware_group()
+    {
+        $providers = [
+            'app/Modules/Attendance/Providers/AttendanceServiceProvider.php',
+            'app/Modules/Hr/Providers/HrsServiceProvider.php',
+            'app/Modules/Leave/Providers/LeaveServiceProvider.php',
+            'app/Modules/Loans/Providers/LoansServiceProvider.php',
+            'app/Modules/Policies/Providers/PoliciesServiceProvider.php',
+            'app/Modules/Holiday/Providers/HolidayServiceProvider.php',
+            'app/Modules/Payroll/Providers/PayrollServiceProvider.php',
+            'app/Modules/Organization/Providers/OrganizationServiceProvider.php',
+        ];
+
+        foreach ($providers as $provider) {
+            $content = file_get_contents($this->basePath() . '/' . $provider);
+
+            // Routes must be registered inside the `web` group so ResolveTenant
+            // (tenant DB switch), sessions and CSRF apply. loadRoutesFrom()
+            // registers them with NO middleware and overwrote the library's
+            // `web` registration, leaving /api/* without ResolveTenant.
+            $this->assertStringContainsString(
+                "\\Route::middleware('web')->group(__DIR__ . '/../Routes/web.php')",
+                $content,
+                "{$provider} must load its routes with the web middleware group"
+            );
+            $this->assertStringNotContainsString(
+                "loadRoutesFrom(__DIR__ . '/../Routes/web.php')",
+                $content,
+                "{$provider} must not use loadRoutesFrom() for web routes"
+            );
+        }
+    }
+
+    // =================================================================
     // Helpers
     // =================================================================
 

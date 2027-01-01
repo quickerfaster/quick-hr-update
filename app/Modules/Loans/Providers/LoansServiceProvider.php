@@ -35,7 +35,7 @@ class LoansServiceProvider extends ServiceProvider
             $this->loadViewsFrom($viewsPath, 'loans');
         }
 
-        $this->loadRoutesFrom(__DIR__ . '/../Routes/web.php');
+        \Route::middleware('web')->group(__DIR__ . '/../Routes/web.php');
 
         // Custom DataTable for loan row actions (Submit, Approve, Reject, Activate)
         Livewire::component('qf.loans.data-table', \App\Modules\Loans\Http\Livewire\LoanDataTable::class);

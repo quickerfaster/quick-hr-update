@@ -44,7 +44,7 @@ class LeaveServiceProvider extends ServiceProvider
             $this->loadViewsFrom($viewsPath, 'leave');
         }
 
-        $this->loadRoutesFrom(__DIR__ . '/../Routes/web.php');
+        \Route::middleware('web')->group(__DIR__ . '/../Routes/web.php');
 
         // Register console commands
         $this->commands([
