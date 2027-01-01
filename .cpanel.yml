@@ -102,6 +102,17 @@ deployment:
         fi
       fi
 
+      # Mail deliverability: the From domain must align with the app domain so
+      # SPF/DKIM/DMARC pass. A mismatch sends mail to Spam.
+      ENV_MAIL_FROM=$(grep -E '^MAIL_FROM_ADDRESS=' "$DEPLOYPATH/.env" | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '[:space:]')
+      if [ -n "$ENV_MAIL_FROM" ] && [ -n "$ENV_APP_DOMAIN" ]; then
+        MAIL_DOMAIN="${ENV_MAIL_FROM#*@}"
+        case "$MAIL_DOMAIN" in
+          "$ENV_APP_DOMAIN"|*".$ENV_APP_DOMAIN") ;;
+          *) echo "WARNING: MAIL_FROM_ADDRESS domain '$MAIL_DOMAIN' is not aligned with TENANCY_APP_DOMAIN '$ENV_APP_DOMAIN' — SPF/DKIM/DMARC alignment will fail and mail may land in Spam. Set MAIL_FROM_ADDRESS to an address on $ENV_APP_DOMAIN or authenticate the sending domain." >> "$LOGFILE" ;;
+        esac
+      fi
+
     # ── 1b. Pull the repository clone ────────────────────────────────
     - /bin/echo "Pulling latest changes from GitHub..." >> "$LOGFILE"
     - |

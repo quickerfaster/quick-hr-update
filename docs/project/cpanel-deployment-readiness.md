@@ -296,10 +296,40 @@ Guards added with the pipeline:
 **Cause:** Tenant provisioning (`ProvisionAccount`) creates roles but never seeded the module permission **names** — including per-module `extra` permissions such as `clock_in` (Attendance). [`AccessControlManager`](../ui-library/src/Http/Livewire/AccessControls/AccessControlManager.php:187) calls `Role::hasPermissionTo()` for every configured permission, which throws when the row is missing. (The `company_admin` gate bypass does not help here — `hasPermissionTo()` reads the role's permission rows, not the gate.)
 
 **Fix (three parts):**
-1. **`tenants:seed-permissions` command** ([`app/Console/Commands/TenantsSeedPermissions.php`](../app/Console/Commands/TenantsSeedPermissions.php)) — seeds the full permission set into every assigned tenant DB (idempotent). Options: `--database=NAME`, `--available`.
-2. **Deploy step** — `.cpanel.yml` runs `artisan tenants:seed-permissions` after the central `ProductionSeeder`, so every deploy repairs/refreshes all tenant DBs.
-3. **Provisioning** — `ProvisionAccount` now seeds permissions into the new tenant DB after the main transaction commits (failure-safe; the deploy step is the backstop).
+1. **`tenants:seed` command** ([`app/Console/Commands/TenantsSeed.php`](../app/Console/Commands/TenantsSeed.php)) — seeds the module permission names, notification/email templates and (with `--with-roles`) the HR role permission assignments into every assigned tenant DB (idempotent). Options: `--database=NAME`, `--available`, `--with-roles`. Alias: `tenants:seed-permissions`.
+2. **Deploy step** — `.cpanel.yml` runs `artisan tenants:seed --with-roles` after the central `ProductionSeeder`, so every deploy repairs/refreshes all tenant DBs.
+3. **Provisioning** — `ProvisionAccount` now runs [`TenantDefaultsSeeder`](../database/seeders/TenantDefaultsSeeder.php) (permissions + templates + roles) for the new tenant DB after the main transaction commits (failure-safe; the deploy step is the backstop).
 
-**To repair an existing tenant now:** redeploy (the deploy step runs automatically), or run `php artisan tenants:seed-permissions` from the app folder if you have CLI access.
+**To repair an existing tenant now:** redeploy (the deploy step runs automatically), or run `php artisan tenants:seed --with-roles` from the app folder if you have CLI access.
 
-**Follow-up (not yet done):** tenant roles (`hr_manager`, `supervisor`, `recruiter`, `payroll_officer`) are created without their permission assignments — `HrRoleSeeder` is not run during provisioning. `company_admin` works via the `Gate::before` bypass. Consider running `HrRoleSeeder` (or an equivalent) against tenant DBs so those roles get their permissions.
+**Role permissions are re-seed safe:** `HrRoleSeeder::run(bool $onlyEmpty = false)` is called with `onlyEmpty: true`, so existing roles that already have permissions are left untouched — per-tenant customisations in the Access Control Manager are never overwritten.
+
+**Notification/email templates:** `TenantDefaultsSeeder` runs the library `NotificationTemplateSeeder` plus every `App\Modules\*\Database\Seeders\*NotificationTemplateSeeder` (ESS, invitations, leave, loans, policies, payroll). `ProductionSeeder` also runs it for the central DB.
+
+---
+
+## 10. Mail deliverability
+
+**Symptom:** transactional mail (invitations, welcome, notifications) lands in **Gmail Spam**.
+
+**Cause:** cPanel shared-hosting SMTP from a shared IP with no SPF/DKIM/DMARC authentication. The `MAIL_FROM_ADDRESS` must also align with the authenticated sending domain.
+
+**Option A — fix cPanel email (cheap):**
+1. cPanel → **Email Deliverability** → select `widelyhr.com` → ensure **SPF**, **DKIM** and **DMARC** are present and valid.
+2. Confirm the DNS records (example):
+   - `v=spf1 +a +mx +include:your-email-provider ~all` (SPF TXT on the domain)
+   - DKIM TXT (`default._domainkey`) from cPanel → Email Deliverability
+   - `_dmarc` TXT: `v=DMARC1; p=quarantine; rua=mailto:postmaster@widelyhr.com`
+3. Set `MAIL_FROM_ADDRESS` on the app domain (e.g. `no-reply@widelyhr.com`). `.cpanel.yml` logs a warning if the From domain does not match `TENANCY_APP_DOMAIN`.
+4. Warm up: ask test recipients to mark "Not spam"; check cPanel → **Track Delivery** and a mail-tester.com score.
+
+**Option B — transactional provider (recommended for scale):**
+1. Sign up with Mailgun / Postmark / SES / SendGrid / Brevo and authenticate `widelyhr.com` (SPF + DKIM + DMARC records they provide).
+2. Set `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` and `MAIL_FROM_ADDRESS=no-reply@widelyhr.com` in the app `.env`.
+3. Redeploy / clear config cache and send a test.
+
+**Verification checklist:**
+- `php artisan tinker` → `Mail::raw('test', fn($m) => $m->to('you@gmail.com')->subject('test'));` (or the app's test mail route) delivers to the inbox.
+- mail-tester.com score ≥ 9/10.
+- Gmail "Show original" → SPF: PASS, DKIM: PASS, DMARC: PASS.
+- Invitation email lands in the inbox, not Spam.
