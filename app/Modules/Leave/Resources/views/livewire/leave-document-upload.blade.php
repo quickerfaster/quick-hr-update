@@ -117,7 +117,7 @@
                                     <td>
                                         @if(in_array($doc->mime_type, ['image/jpeg', 'image/png', 'image/jpg']))
                                             <img
-                                                src="{{ $this->getFileUrl($doc->file_path) }}"
+                                                src="{{ $this->getFileUrl($doc) }}"
                                                 alt="{{ $doc->file_name }}"
                                                 class="rounded"
                                                 style="width: 40px; height: 40px; object-fit: cover;"
@@ -131,7 +131,7 @@
                                     <td>
                                         <a
                                             href="#"
-                                            onclick="Livewire.dispatch('openDocumentPreview', { payload: { fileUrl: '{{ $this->getFileUrl($doc->file_path) }}', fileName: '{{ $doc->file_name }}' } }); return false;"
+                                            onclick="Livewire.dispatch('openDocumentPreview', { payload: { fileUrl: '{{ $this->getFileUrl($doc) }}', fileName: '{{ $doc->file_name }}' } }); return false;"
                                             class="text-decoration-none fw-medium"
                                             style="cursor: pointer;"
                                         >

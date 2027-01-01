@@ -140,6 +140,14 @@ Route::post('/system/refunds/{id}/approve', [\App\Http\Controllers\RefundControl
 Route::post('/system/refunds/{id}/reject', [\App\Http\Controllers\RefundController::class, 'reject'])
     ->middleware(['web', 'auth', 'can:approve_refunds']);
 
+// ── Sensitive HR documents (private disk, authorised access) ────
+// Documents live on the private `documents` disk (storage/app/documents) and
+// are served only through this authenticated + authorised route — never via
+// the public /storage/{path} route.
+Route::get('/documents/{document}/file', [\App\Http\Controllers\DocumentDownloadController::class, 'show'])
+    ->middleware(['web', 'auth'])
+    ->name('documents.file');
+
 // Client onboarding (post-signup first-login setup).
 // NOTE: deliberately NOT at /onboarding — that URI belongs to the HR
 // employee-onboarding wizard (hr.onboarding.wizard). Keeping them distinct

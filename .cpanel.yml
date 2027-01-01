@@ -198,7 +198,7 @@ deployment:
     # artisan command (including key:generate), and storage folders are
     # excluded from the repository sync.
     - /bin/echo "Ensuring storage folders..." >> "$LOGFILE"
-    - /bin/sh -c '/bin/mkdir -p "$DEPLOYPATH/storage/framework/cache/data" "$DEPLOYPATH/storage/framework/sessions" "$DEPLOYPATH/storage/framework/views" "$DEPLOYPATH/bootstrap/cache" "$DEPLOYPATH/storage/logs" "$DEPLOYPATH/storage/app/private/livewire-tmp" "$DEPLOYPATH/storage/app/public/uploads/hr.document" "$DEPLOYPATH/storage/app/public/uploads/hr.employee_profile" "$DEPLOYPATH/storage/app/public/documents" >> "$LOGFILE" 2>&1'
+    - /bin/sh -c '/bin/mkdir -p "$DEPLOYPATH/storage/framework/cache/data" "$DEPLOYPATH/storage/framework/sessions" "$DEPLOYPATH/storage/framework/views" "$DEPLOYPATH/bootstrap/cache" "$DEPLOYPATH/storage/logs" "$DEPLOYPATH/storage/app/private/livewire-tmp" "$DEPLOYPATH/storage/app/documents" "$DEPLOYPATH/storage/app/public/uploads/hr.document" "$DEPLOYPATH/storage/app/public/uploads/hr.employee_profile" "$DEPLOYPATH/storage/app/public/documents" >> "$LOGFILE" 2>&1'
 
     # ── 2. Composer install ──────────────────────────────────────────
     # Local dev checkouts (Windows) may reference the path repo

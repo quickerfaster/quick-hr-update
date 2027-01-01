@@ -347,11 +347,12 @@ class LeaveDocumentUpload extends Component
     }
 
     /**
-     * Get the URL for a stored file (for preview/download).
+     * Get the authorised URL for a stored document (private disk, served via
+     * the documents.file route — never the public /storage path).
      */
-    public function getFileUrl(string $filePath): string
+    public function getFileUrl(\QuickerFaster\UILibrary\Models\Document $document): string
     {
-        return asset('storage/' . $filePath);
+        return route('documents.file', ['document' => $document->getKey()]);
     }
 
     /**

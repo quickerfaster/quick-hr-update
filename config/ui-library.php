@@ -613,7 +613,10 @@ return [
     |--------------------------------------------------------------------------
     */
     'documents' => [
-        'disk' => env('UI_LIBRARY_DOCUMENT_DISK', 'public'),
+        // Sensitive HR documents live on the private `documents` disk
+        // (storage/app/documents) and are served only through the authorised
+        // `documents.file` route — never via the public /storage/{path} route.
+        'disk' => env('UI_LIBRARY_DOCUMENT_DISK', 'documents'),
         'max_file_size' => env('UI_LIBRARY_MAX_FILE_SIZE', 10240), // KB
         'allowed_types' => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png', 'txt', 'csv'],
     ],

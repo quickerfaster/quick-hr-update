@@ -80,6 +80,34 @@ If uploads still fail:
 - Check `storage/logs/laravel.log` for Livewire/upload errors.
 - `scripts/storage-setup.php` is legacy (wrong base path) and is **not** needed.
 
+## Sensitive HR documents (private disk + authorised URLs)
+
+Employee documents, leave/loan supporting files and policy documents are **no
+longer public-by-URL**:
+
+- They are stored on the private **`documents`** disk (`storage/app/documents`,
+  configured in [`config/filesystems.php`](../config/filesystems.php)) — NOT on
+  the web-served `public` disk.
+- `config('ui-library.documents.disk')` defaults to `documents`, and the
+  app upload sites (`Step4Documents`, `LoanRequestForm`) store there too.
+- They are served only through the authenticated + authorised route
+  `GET /documents/{document}/file` (`documents.file` →
+  [`DocumentDownloadController`](../app/Http/Controllers/DocumentDownloadController.php)):
+  - platform/HR admins in the tenant (`super_admin`, `company_admin`,
+    `hr_manager`, `hr_officer`, `payroll_officer`, `recruiter`), or
+  - the employee the document belongs to (matched by `user_id` / email).
+- UI links (`Step4Documents::getFileUrl`, `LeaveDocumentUpload::getFileUrl`,
+  `loan-detail.blade.php`) build the `documents.file` route instead of
+  `asset('storage/...')`.
+- **Legacy documents** uploaded before this change keep `disk = 'public'`; the
+  controller serves them from their recorded disk, so they still work. New
+  uploads are private.
+- The deploy creates `storage/app/documents` in the storage skeleton.
+- **Not moved to the private disk:** profile pictures (`employee_profile.photo`,
+  `hr.employee_profile` uploads) — the clock/kiosk API needs public URLs and
+  they are lower-sensitivity. Livewire temp uploads and `TempImageUploadController`
+  crops also remain on the public disk.
+
 ## Important: manual server update
 The server's `.cpanel.yml` is preserved during deploys, so after editing the repo copy you must manually copy the updated file to the server (`/home/quickerf/quick_hr/.cpanel.yml`).
 

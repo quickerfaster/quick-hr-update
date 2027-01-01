@@ -288,7 +288,7 @@ class LoanRequestForm extends Component
             $folder = app(\App\Support\TenantStoragePathResolver::class)
                 ->resolve('loans/temp', $this->draftLoan ?? null, 'document');
 
-            $storedPath = $this->newFile->storeAs($folder, $filename, 'public');
+            $storedPath = $this->newFile->storeAs($folder, $filename, 'documents');
 
             $document = Document::create([
                 'documentable_type' => Loan::class,
@@ -299,7 +299,7 @@ class LoanRequestForm extends Component
                 'mime_type'         => $this->newFile->getMimeType(),
                 'size'              => $this->newFile->getSize(),
                 'document_type'     => 'supporting_document',
-                'disk'              => 'public',
+                'disk'              => 'documents',
             ]);
 
             // Add to local collection for display
@@ -378,7 +378,7 @@ class LoanRequestForm extends Component
      */
     protected function relocateDocumentsToLoanFolder(Loan $loan, array $docIds): void
     {
-        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $disk = \Illuminate\Support\Facades\Storage::disk('documents');
 
         $targetFolder = app(\App\Support\TenantStoragePathResolver::class)
             ->resolve('loans/' . $loan->id, $loan, 'document');

@@ -55,8 +55,8 @@ class Step4Documents extends Component
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ];
 
-    /** @var string Disk for file storage */
-    protected string $disk = 'public';
+    /** @var string Disk for file storage (private — served via documents.file route) */
+    protected string $disk = 'documents';
 
     /** @var string Subdirectory under disk for employee documents */
     protected string $storagePath = 'documents';
@@ -309,14 +309,12 @@ class Step4Documents extends Component
     }
 
     /**
-     * Get the URL for a stored file (for preview/download).
+     * Get the authorised URL for a stored document (private disk, served via
+     * the documents.file route — never the public /storage path).
      */
-    public function getFileUrl(string $filePath): string
+    public function getFileUrl(\QuickerFaster\UILibrary\Models\Document $document): string
     {
-        // Use asset() to generate a URL matching the current request's
-        // scheme and host, avoiding APP_URL mismatches (e.g. APP_URL
-        // set to http://localhost:8000 but served at https://hr-consuming-app.test).
-        return asset('storage/' . $filePath);
+        return route('documents.file', ['document' => $document->getKey()]);
     }
 
     /**

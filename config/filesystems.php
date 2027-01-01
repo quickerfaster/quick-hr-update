@@ -53,6 +53,18 @@ return [
             'report' => false,
         ],
 
+        // Private storage for sensitive HR documents (employee documents,
+        // leave/loan supporting files, policy documents). NOT web-accessible —
+        // served only through the authorised `documents.file` route
+        // (DocumentDownloadController) with authentication + authorisation.
+        'documents' => [
+            'driver' => 'local',
+            'root' => storage_path('app/documents'),
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

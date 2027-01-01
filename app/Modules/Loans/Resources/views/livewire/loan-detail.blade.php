@@ -300,7 +300,7 @@
                                     </td>
                                     <td>
                                         <a href="#"
-                                            onclick="Livewire.dispatch('openDocumentPreview', { payload: { fileUrl: '{{ asset('storage/' . $doc->file_path) }}', fileName: '{{ $doc->file_name }}' } }); return false;"
+                                            onclick="Livewire.dispatch('openDocumentPreview', { payload: { fileUrl: '{{ route('documents.file', ['document' => $doc->id]) }}', fileName: '{{ $doc->file_name }}' } }); return false;"
                                             class="text-decoration-none fw-medium">
                                             {{ $doc->file_name }}
                                         </a>
@@ -317,7 +317,7 @@
                                         {{ $doc->created_at->format('M d, Y H:i') }}
                                     </td>
                                     <td class="text-end">
-                                        <a href="{{ asset('storage/' . $doc->file_path) }}"
+                                        <a href="{{ route('documents.file', ['document' => $doc->id]) }}"
                                             download="{{ $doc->file_name }}"
                                             class="btn btn-sm btn-outline-secondary"
                                             title="Download">

@@ -48,7 +48,7 @@ class LoanDocumentRelocationTest extends TestCase
     {
         $form = $this->read('app/Modules/Loans/Http/Livewire/LoanRequestForm.php');
 
-        $this->assertStringContainsString("Storage::disk('public')", $form);
+        $this->assertStringContainsString("Storage::disk('documents')", $form);
         $this->assertStringContainsString('$disk->move($currentPath, $newPath);', $form);
         $this->assertStringContainsString("str_starts_with(\$currentPath, \$targetFolder . '/')", $form);
         $this->assertStringContainsString("basename(\$currentPath)", $form);
