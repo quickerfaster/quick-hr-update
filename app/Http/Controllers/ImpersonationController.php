@@ -66,13 +66,15 @@ class ImpersonationController
         ]);
 
         // ── 6. Redirect to tenant subdomain with token ──
+        // Build the tenant host from the configured app domain (TENANCY_APP_DOMAIN)
+        // so staging (staging.widelyhr.com) and production (widelyhr.com) both
+        // resolve correctly. Deriving the root domain from APP_URL by taking the
+        // last two labels broke staging: staging.widelyhr.com → widelyhr.com,
+        // which sent the support agent to the PRODUCTION tenant host.
         $scheme = $request->getScheme();
-        $baseHost = parse_url(config('app.url'), PHP_URL_HOST);
-        // Extract the root domain from app.url (e.g., widelyhr.com)
-        $parts = explode('.', $baseHost);
-        $rootDomain = implode('.', array_slice($parts, -2));
+        $appDomain = (string) (config('tenancy.app_domain') ?: parse_url(config('app.url'), PHP_URL_HOST));
 
-        $tenantUrl = "{$scheme}://{$company->subdomain}.{$rootDomain}/impersonation/{$token}";
+        $tenantUrl = "{$scheme}://{$company->subdomain}.{$appDomain}/impersonation/{$token}";
 
         return redirect()->away($tenantUrl);
     }
