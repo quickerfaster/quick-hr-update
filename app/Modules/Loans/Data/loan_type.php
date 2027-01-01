@@ -16,6 +16,31 @@ return [
     'label_plural' => 'Loan Types',
 
     'fieldDefinitions' => [
+        // Declared so the form can show a Company selector in "All Companies"
+        // mode (company_admin/super_admin). In single-company mode this field
+        // is hidden and DataTableForm auto-injects company_id from the session.
+        'company_id' => [
+            'display' => 'inline',
+            'fillable' => true,
+            'field_type' => 'select',
+            'label' => 'Company',
+            'validation' => 'required|integer|exists:companies,id',
+            'filterable' => true,
+            'searchable' => true,
+            'relationship' => [
+                'model' => \App\Modules\Hr\Models\Company::class,
+                'type' => 'belongsTo',
+                'display_field' => 'name',
+                'dynamic_property' => 'company',
+                'foreign_key' => 'company_id',
+                'inlineAdd' => false,
+            ],
+            'options' => [
+                'model' => \App\Modules\Hr\Models\Company::class,
+                'column' => 'name',
+                'hintField' => '',
+            ],
+        ],
         'name' => [
             'display' => 'inline',
             'fillable' => true,
@@ -120,6 +145,14 @@ return [
     ],
 
     'fieldGroups' => [
+        'loan_type_company' => [
+            'title' => 'Company',
+            'groupType' => 'hr',
+            'icon' => 'fas fa-building',
+            'fields' => [
+                '0' => 'company_id',
+            ],
+        ],
         'loan_type_details' => [
             'title' => 'Loan Type Details',
             'groupType' => 'hr',

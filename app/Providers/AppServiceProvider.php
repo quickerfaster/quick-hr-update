@@ -34,6 +34,38 @@ class AppServiceProvider extends ServiceProvider
         $this->registerAdminGateBypass();
         $this->registerEmployeeOwnershipResolver();
         $this->registerUserTenantSyncObserver();
+        $this->registerDefaultCompanyFallback();
+    }
+
+    /**
+     * Safety net for tenant-scoped models: when a record is created without a
+     * company_id (e.g. a DataTable form in "All Companies" mode where the
+     * Company selector is hidden), fall back to the authenticated user's
+     * company and then the session's current company. Prevents NOT NULL
+     * failures on tables like loan_types, company_policies, etc.
+     */
+    protected function registerDefaultCompanyFallback(): void
+    {
+        \Illuminate\Database\Eloquent\Model::creating(function ($model) {
+            if (! in_array(
+                \QuickerFaster\UILibrary\Traits\HasCompanyScope::class,
+                class_uses_recursive($model),
+                true
+            )) {
+                return;
+            }
+
+            if (! empty($model->company_id)) {
+                return;
+            }
+
+            $companyId = auth()->user()?->company_id
+                ?: (int) session(config('ui-library.tenancy.session_key', 'current_company_id'), 0);
+
+            if ($companyId) {
+                $model->company_id = (int) $companyId;
+            }
+        });
     }
 
     /**
