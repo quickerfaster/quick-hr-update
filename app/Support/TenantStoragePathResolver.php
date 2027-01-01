@@ -38,6 +38,20 @@ class TenantStoragePathResolver implements StoragePathResolver
         );
     }
 
+    /**
+     * Prefix for private-disk working files (imports, exports).
+     *
+     * Not part of the StoragePathResolver contract — detected by
+     * StoragePath::privatePrefix() via method_exists(). Gives the library's
+     * private import/export files the same tenant separation as public uploads.
+     */
+    public function privatePrefix(): string
+    {
+        $database = (string) config('database.connections.mysql.database', 'central');
+
+        return 'tenants/' . TenantStoragePath::sanitize($database) . '/private';
+    }
+
     protected function companyId(?Model $record, array $fields, array $prefilled): ?int
     {
         $companyId = $record?->company_id
