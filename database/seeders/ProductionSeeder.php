@@ -31,6 +31,11 @@ class ProductionSeeder extends Seeder
         $this->call(AccessControlPermissionSeeder::class);
         $this->call(RoleSeeder::class);
 
+        // Seed notification/email message templates (library built-ins +
+        // discovered + per-module template seeders). Without this the central
+        // database has no templates, so template-driven notifications fail.
+        $this->call(\Database\Seeders\TenantDefaultsSeeder::class);
+
         $email = trim((string) env('PRODUCTION_ADMIN_EMAIL', env('SUPER_ADMIN_EMAIL', '')));
         $password = (string) env('PRODUCTION_ADMIN_PASSWORD', env('SUPER_ADMIN_PASSWORD', ''));
         $name = trim((string) env('PRODUCTION_ADMIN_NAME', 'Super Admin'));

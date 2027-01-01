@@ -269,8 +269,8 @@ deployment:
     # names (including per-module `extra` permissions such as `clock_in`).
     # Without them the AccessControlManager UI throws PermissionDoesNotExist
     # (500) on /admin/access-control-management. Idempotent; safe to re-run.
-    - /bin/echo "Seeding tenant permission names..." >> "$LOGFILE"
-    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" -d memory_limit=512M artisan tenants:seed-permissions >> "$LOGFILE" 2>&1'
+    - /bin/echo "Seeding tenant defaults (permissions, notification templates, role permissions)..." >> "$LOGFILE"
+    - /bin/sh -c 'cd "$DEPLOYPATH" && "$PHP_BIN" -d memory_limit=512M artisan tenants:seed --with-roles >> "$LOGFILE" 2>&1'
 
     # ── 5. Caches + package discovery + tenant model-config cache ────
     - /bin/echo "Running Artisan post-deploy tasks..." >> "$LOGFILE"

@@ -304,27 +304,27 @@ class ProvisionAccount implements ShouldQueue, ShouldBeUnique
             ]);
         });
 
-        // Seed module permission names into the tenant database AFTER the
-        // main transaction commits. Tenant provisioning creates roles but
-        // never seeds the module permission names (including per-module
-        // `extra` permissions such as `clock_in`), which makes the
-        // AccessControlManager UI throw PermissionDoesNotExist (500) on
-        // /admin/access-control-management. Failure-safe: seeding is
-        // idempotent and never fails provisioning.
+        // Seed the defaults a fresh tenant needs AFTER the main transaction
+        // commits: module permission names (incl. per-module extras such as
+        // `clock_in`), notification/email templates, and the HR role →
+        // permission assignments. Failure-safe: seeding is idempotent and
+        // never fails provisioning.
         if ($databaseName) {
-            $this->seedTenantPermissions($databaseName);
+            $this->seedTenantDefaults($databaseName);
         }
     }
 
     /**
-     * Seed module permission names into a tenant database.
+     * Seed the defaults a fresh tenant database needs after migrations:
+     * module permission names, notification/email templates, and the HR role
+     * → permission assignments.
      *
      * Temporarily points the default connection at the tenant database so the
-     * Spatie Permission model writes there, then restores the central
-     * connection. Never throws — a failure is logged so provisioning still
-     * succeeds (the deploy-time `tenants:seed-permissions` step is a backstop).
+     * Eloquent models write there, then restores the central connection. Never
+     * throws — a failure is logged so provisioning still succeeds (the
+     * deploy-time `tenants:seed` step is a backstop).
      */
-    protected function seedTenantPermissions(string $databaseName): void
+    protected function seedTenantDefaults(string $databaseName): void
     {
         $originalDatabase = config('database.connections.mysql.database');
 
@@ -334,11 +334,11 @@ class ProvisionAccount implements ShouldQueue, ShouldBeUnique
             DB::reconnect('mysql');
 
             app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
-            \QuickerFaster\UILibrary\Services\AccessControl\AccessControlPermissionService::seedPermissionNames();
+            \Database\Seeders\TenantDefaultsSeeder::seed(true);
 
-            Log::info('Tenant permissions seeded', ['database' => $databaseName]);
+            Log::info('Tenant defaults seeded', ['database' => $databaseName]);
         } catch (\Throwable $e) {
-            Log::warning('Tenant permission seeding failed', [
+            Log::warning('Tenant default seeding failed', [
                 'database' => $databaseName,
                 'error' => $e->getMessage(),
             ]);

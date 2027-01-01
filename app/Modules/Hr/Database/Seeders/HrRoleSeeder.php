@@ -353,7 +353,7 @@ class HrRoleSeeder extends Seeder
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    public function run(bool $onlyEmpty = false): void
     {
         // 1. Ensure all roles exist (idempotent)
         foreach ($this->roles as $role) {
@@ -376,6 +376,14 @@ class HrRoleSeeder extends Seeder
             // (protects super_admin / company_admin from being narrowed)
             // Platform staff roles are seeded by the library RoleSeeder — skip
             if (in_array($roleName, ['super_admin', 'company_admin', 'platform_admin', 'billing_admin', 'support_agent'], true)) {
+                continue;
+            }
+
+            // Protect per-tenant customisations: when re-seeding an existing
+            // tenant (e.g. on deploy), only fill roles that have no permissions
+            // yet. A tenant admin may have customised a role in the Access
+            // Control Manager — syncPermissions() would overwrite that.
+            if ($onlyEmpty && $role->permissions()->exists()) {
                 continue;
             }
 

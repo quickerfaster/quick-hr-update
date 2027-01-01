@@ -3,37 +3,42 @@
 namespace App\Console\Commands;
 
 use App\Models\DatabasePool;
+use Database\Seeders\TenantDefaultsSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
-use QuickerFaster\UILibrary\Services\AccessControl\AccessControlPermissionService;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Seed module permission names into tenant databases.
+ * Seed the defaults every tenant database needs after migrations:
+ * module permission names, notification/email templates, and (optionally)
+ * the HR role → permission assignments.
  *
- * Tenant provisioning creates roles but never seeds the module permission
- * names — including the per-module `extra` permissions such as `clock_in`
- * (Attendance) and `recalculate_attendance`. The AccessControlManager UI
- * calls Role::hasPermissionTo() for every configured permission, which throws
- * Spatie\Permission\Exceptions\PermissionDoesNotExist when the permission row
- * is missing, producing a 500 on /admin/access-control-management.
+ * Tenant provisioning creates roles but never seeded these, which caused:
+ *   - 500 on /admin/access-control-management (missing `clock_in` permission)
+ *   - missing notification/email templates
+ *   - HR roles with no permissions
  *
- * This command seeds the full permission set into every assigned tenant
- * database (idempotent — uses firstOrCreate under the hood).
+ * Idempotent; safe to run on every deploy. Role permission assignment
+ * (`--with-roles`) is opt-in because HrRoleSeeder uses syncPermissions(),
+ * which would overwrite per-tenant customisations.
  *
  * Usage:
- *   php artisan tenants:seed-permissions
- *   php artisan tenants:seed-permissions --database=quickerf_staging_client_001
- *   php artisan tenants:seed-permissions --available
+ *   php artisan tenants:seed
+ *   php artisan tenants:seed --with-roles
+ *   php artisan tenants:seed --database=quickerf_staging_client_001
+ *   php artisan tenants:seed --available
  */
-class TenantsSeedPermissions extends Command
+class TenantsSeed extends Command
 {
-    protected $signature = 'tenants:seed-permissions
+    protected $signature = 'tenants:seed
                             {--database= : Seed a specific database only}
-                            {--available : Include available (unassigned) databases}';
+                            {--available : Include available (unassigned) databases}
+                            {--with-roles : Also assign the HR role permissions (destructive sync)}';
 
-    protected $description = 'Seed module permission names into tenant databases';
+    protected $aliases = ['tenants:seed-permissions'];
+
+    protected $description = 'Seed permissions, notification templates and (optionally) role permissions into tenant databases';
 
     public function handle(): int
     {
@@ -53,10 +58,11 @@ class TenantsSeedPermissions extends Command
             return self::SUCCESS;
         }
 
+        $withRoles = (bool) $this->option('with-roles');
         $originalDatabase = Config::get('database.connections.mysql.database');
         $failed = 0;
 
-        $this->info("Seeding permissions on {$databases->count()} tenant database(s)...");
+        $this->info("Seeding tenant defaults on {$databases->count()} database(s)..." . ($withRoles ? ' (with role permissions)' : ''));
         $this->newLine();
 
         foreach ($databases as $pool) {
@@ -65,13 +71,13 @@ class TenantsSeedPermissions extends Command
 
             try {
                 // Switch the default connection to the tenant database so the
-                // Spatie Permission model writes there.
+                // Spatie Permission / NotificationTemplate models write there.
                 Config::set('database.connections.mysql.database', $dbName);
                 DB::purge('mysql');
                 DB::reconnect('mysql');
 
                 app(PermissionRegistrar::class)->forgetCachedPermissions();
-                AccessControlPermissionService::seedPermissionNames();
+                TenantDefaultsSeeder::seed($withRoles);
 
                 $this->line("  <fg=green>✓</> {$dbName}");
             } catch (\Throwable $e) {
@@ -93,7 +99,7 @@ class TenantsSeedPermissions extends Command
             return self::FAILURE;
         }
 
-        $this->info('Tenant permissions seeded successfully.');
+        $this->info('Tenant defaults seeded successfully.');
         return self::SUCCESS;
     }
 }
