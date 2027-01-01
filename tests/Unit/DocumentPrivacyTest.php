@@ -93,6 +93,36 @@ class DocumentPrivacyTest extends TestCase
         $this->assertStringContainsString('storage/app/documents', $cpanel);
     }
 
+    #[Test]
+    public function datatable_file_field_uses_the_authorised_download_route()
+    {
+        $fileField = $this->readLibrary('src/Components/FieldTypes/FileField.php');
+
+        $this->assertStringContainsString("config('ui-library.documents.download_route'", $fileField);
+        $this->assertStringContainsString("getTable() === 'documents'", $fileField);
+        $this->assertStringContainsString("route(\$downloadRoute, ['document' => \$record->id])", $fileField);
+
+        $config = $this->read('config/ui-library.php');
+        $this->assertStringContainsString("'download_route' => 'documents.file'", $config);
+    }
+
+    #[Test]
+    public function datatable_form_stores_document_model_files_on_the_documents_disk()
+    {
+        $form = $this->readLibrary('src/Http/Livewire/DataTables/DataTableForm.php');
+
+        $this->assertStringContainsString('isDocumentModel()', $form);
+        $this->assertStringContainsString("config('ui-library.documents.disk', 'documents')", $form);
+    }
+
+    private function readLibrary(string $relativePath): string
+    {
+        $path = dirname($this->basePath(), 1) . '/ui-library/' . $relativePath;
+        $this->assertFileExists($path);
+
+        return file_get_contents($path);
+    }
+
     private function basePath(): string
     {
         return dirname(__DIR__, 2);

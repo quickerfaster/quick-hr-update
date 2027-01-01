@@ -113,7 +113,11 @@ class Document extends Model
                 }
 
                 if (empty($document->mime_type)) {
-                    $document->mime_type = \Illuminate\Support\Facades\Storage::disk('public')->mimeType($document->file_path) ?: null;
+                    $disk = (string) config('ui-library.documents.disk', 'documents');
+
+                    $document->mime_type = \Illuminate\Support\Facades\Storage::disk($disk)->mimeType($document->file_path)
+                        ?: \Illuminate\Support\Facades\Storage::disk('public')->mimeType($document->file_path)
+                        ?: null;
                 }
             }
 

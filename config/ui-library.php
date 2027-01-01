@@ -617,6 +617,7 @@ return [
         // (storage/app/documents) and are served only through the authorised
         // `documents.file` route — never via the public /storage/{path} route.
         'disk' => env('UI_LIBRARY_DOCUMENT_DISK', 'documents'),
+        'download_route' => 'documents.file',
         'max_file_size' => env('UI_LIBRARY_MAX_FILE_SIZE', 10240), // KB
         'allowed_types' => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png', 'txt', 'csv'],
     ],
