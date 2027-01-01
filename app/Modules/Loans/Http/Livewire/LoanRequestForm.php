@@ -346,8 +346,13 @@ class LoanRequestForm extends Component
      * Documents are created with the draft loan ID during the wizard. When the
      * user submits, a NEW loan record is created (the draft is discarded), so
      * we must re-point all uploaded documents to the new loan ID.
+     *
+     * When $moveFiles is true (submission), the physical files are also moved
+     * out of the wizard's temporary folder (loans/temp) into the loan's
+     * canonical folder (loans/{loanId}) so the on-disk layout matches
+     * Loan::getDocumentStoragePath().
      */
-    protected function attachDocumentsToLoan(Loan $loan): void
+    protected function attachDocumentsToLoan(Loan $loan, bool $moveFiles = false): void
     {
         $docIds = $this->uploadedDocuments->pluck('id')->toArray();
 
@@ -357,6 +362,62 @@ class LoanRequestForm extends Component
 
         Document::whereIn('id', $docIds)
             ->update(['documentable_id' => $loan->id]);
+
+        if ($moveFiles) {
+            $this->relocateDocumentsToLoanFolder($loan, $docIds);
+        }
+    }
+
+    /**
+     * Move uploaded documents from the wizard's temporary folder (loans/temp)
+     * into the loan's canonical folder (loans/{loanId}).
+     *
+     * Called on submission only — drafts keep their files in loans/temp until
+     * the request is finalised. Idempotent: files already in the target folder
+     * are left untouched.
+     */
+    protected function relocateDocumentsToLoanFolder(Loan $loan, array $docIds): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+        $targetFolder = app(\App\Support\TenantStoragePathResolver::class)
+            ->resolve('loans/' . $loan->id, $loan, 'document');
+
+        foreach (Document::whereIn('id', $docIds)->get() as $document) {
+            $currentPath = $document->file_path;
+
+            if (!$currentPath) {
+                continue;
+            }
+
+            // Already in the target folder — nothing to move.
+            if (str_starts_with($currentPath, $targetFolder . '/')) {
+                continue;
+            }
+
+            $newPath = $targetFolder . '/' . basename($currentPath);
+
+            try {
+                if ($disk->exists($currentPath)) {
+                    $disk->move($currentPath, $newPath);
+                }
+
+                $document->update(['file_path' => $newPath]);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('Failed to relocate loan document', [
+                    'document_id' => $document->id,
+                    'from' => $currentPath,
+                    'to' => $newPath,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // Refresh the in-memory collection so any post-submit render uses the
+        // new file paths.
+        $this->uploadedDocuments = Document::whereIn('id', $docIds)
+            ->orderBy('created_at', 'desc')
+            ->get();
     }
 
     /**
@@ -535,8 +596,9 @@ class LoanRequestForm extends Component
             'request_date' => now()->toDateString(),
         ]);
 
-        // Re-associate uploaded documents with the actual loan
-        $this->attachDocumentsToLoan($loan);
+        // Re-associate uploaded documents with the actual loan and move the
+        // files from loans/temp into the loan's canonical folder (loans/{id}).
+        $this->attachDocumentsToLoan($loan, true);
 
         // Clean up the draft loan — documents have been moved to the final loan,
         // so the empty draft is no longer needed. Only delete if the draft is
