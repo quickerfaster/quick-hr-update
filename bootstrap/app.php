@@ -12,6 +12,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // API routes (clock app, kiosk, device ingestion) are token-authenticated
+        // and called by native apps / hardware that cannot supply a CSRF token.
+        // They are registered under the `web` group (module Routes/web.php), so
+        // exclude them from CSRF verification — otherwise POST /api/auth/login
+        // from the clock app fails with 419 "CSRF token mismatch".
+        $middleware->validateCsrfTokens(except: [
+            'api/*',
+        ]);
+
         // ResolveTenant MUST run BEFORE StartSession (i.e. prepended to the
         // web group, not appended). It switches the default DB connection to
         // the tenant database. If it runs after StartSession, the session is

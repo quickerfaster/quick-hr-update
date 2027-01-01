@@ -323,6 +323,19 @@ class TenantMiddlewareTest extends TestCase
     }
 
     // =================================================================
+    // API CSRF exclusion (clock app / kiosk / device ingestion)
+    // =================================================================
+
+    #[Test]
+    public function api_routes_are_excluded_from_csrf_verification()
+    {
+        $content = file_get_contents($this->bootstrapPath('app.php'));
+
+        $this->assertStringContainsString('validateCsrfTokens', $content);
+        $this->assertStringContainsString("'api/*'", $content);
+    }
+
+    // =================================================================
     // Helpers
     // =================================================================
 
