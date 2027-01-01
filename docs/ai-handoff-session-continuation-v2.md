@@ -66,6 +66,7 @@
 - `a6a3b46` — feat(storage): tenant/company/employee-scoped upload paths (library `24bf173` resolver contract + app `TenantStoragePath`/`TenantStoragePathResolver`, upload sites wired, tests/docs).
 - `f7daac8` — fix(storage): refine employee/document path resolution — library `34f9ae1` passes form context, resolver falls back to auth employee, loads `employee_number`, maps `hr.document`/`employee-documents` to `documents/` base.
 - `29be32d` — fix(storage): scope LeaveRequest/Loan document paths to tenant/company/employee (LeaveDocumentUpload via DocumentEngine covered); upload audit documented.
+- `36f7514` — fix(forms): Loan Type company selector + global `Model::creating` company_id fallback for `HasCompanyScope` models (`LoanTypeFormTest`).
 - Tests: **OK (130 tests, 234 assertions)** tenant/demo + **OK (75 tests, 476 assertions)** onboarding/deploy/storage/loan-type suites.
 
 ---
