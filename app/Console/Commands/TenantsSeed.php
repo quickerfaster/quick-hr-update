@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\DatabasePool;
+use App\Support\TenantMigrator;
 use Database\Seeders\TenantDefaultsSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
@@ -70,6 +71,11 @@ class TenantsSeed extends Command
             $this->line("  <fg=cyan>{$dbName}</> ...");
 
             try {
+                // Apply pending tenant migrations first (e.g. the
+                // exports.company_id repair migration) so the schema is up to
+                // date before seeding.
+                TenantMigrator::migrate($dbName);
+
                 // Switch the default connection to the tenant database so the
                 // Spatie Permission / NotificationTemplate models write there.
                 Config::set('database.connections.mysql.database', $dbName);

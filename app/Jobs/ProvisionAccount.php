@@ -400,45 +400,13 @@ class ProvisionAccount implements ShouldQueue, ShouldBeUnique
 
     protected function runMigrations(string $databaseName): void
     {
-        // Switch to client database connection
-        config(['database.connections.client' => [
-            'driver' => 'mysql',
-            'host' => config('database.connections.mysql.host'),
-            'port' => config('database.connections.mysql.port'),
-            'database' => $databaseName,
-            'username' => config('database.connections.mysql.username'),
-            'password' => config('database.connections.mysql.password'),
-        ]]);
-
-        DB::purge('client');
-
-        // Use the Migrator directly to ensure ALL registered migration
-        // paths (from all service providers' loadMigrationsFrom() calls)
-        // are discovered and run on the client connection.
-        // This mirrors how the migrate Artisan command discovers paths.
-        /** @var \Illuminate\Database\Migrations\Migrator $migrator */
-        $migrator = app('migrator');
-
-        $paths = array_merge(
-            $migrator->paths(),
-            [database_path('migrations')]
-        );
-
-        $migrator->usingConnection('client', function () use ($migrator, $paths) {
-            // Ensure the migrations tracking table exists in the tenant DB.
-            // The MigrateCommand does this automatically, but when calling
-            // the Migrator directly, we must create the repository first.
-            $repository = $migrator->getRepository();
-            if (!$repository->repositoryExists()) {
-                $repository->createRepository();
-            }
-
-            $migrator->run($paths);
-        });
+        // Runs the full migration set (core + library + all module
+        // migrations) on the tenant connection — shared with the deploy-time
+        // tenants:seed command via TenantMigrator.
+        \App\Support\TenantMigrator::migrate($databaseName);
 
         Log::info('Migrations completed', [
             'database' => $databaseName,
-            'paths_count' => count($paths),
         ]);
     }
 
