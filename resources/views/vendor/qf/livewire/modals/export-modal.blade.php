@@ -127,6 +127,14 @@
                         $wire.set('exportId', result.export_id);
                         $wire.set('status', 'pending');
                         startPolling(result.export_id);
+                    } else {
+                        // Surface the server error instead of hanging on
+                        // "Initializing export..." forever.
+                        const errorMessage = result.message
+                            || (result.errors ? Object.values(result.errors).flat().join(' ') : 'Export could not be started.');
+                        console.error('Export start failed', result);
+                        $wire.set('status', 'failed');
+                        $wire.set('error', errorMessage);
                     }
                 } catch (error) {
                     console.error(error);
