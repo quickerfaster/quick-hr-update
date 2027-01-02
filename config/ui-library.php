@@ -680,12 +680,13 @@ return [
 
         // Queue connection for export/import/report jobs.
         //
-        // IMPORTANT: keep this on `sync` for the database-per-tenant setup.
-        // The central queue worker runs against the CENTRAL database, so a
-        // queued export job would query the wrong DB and never find the Export
-        // record. `sync` runs the job inline in the tenant request (tenant DB
-        // active). A tenant-aware queued job is a follow-up.
-        'queue_connection' => env('UI_LIBRARY_QUEUE_CONNECTION', 'sync'),
+        // The export/import jobs are tenant-aware (QuickerFaster\UILibrary\
+        // Jobs\Concerns\TenantAwareJob): when the central worker picks them up
+        // they switch the default connection back to the tenant database the
+        // job was dispatched from, and restore it afterwards. So `database`
+        // (the central queue) is safe for database-per-tenant deployments and
+        // keeps large exports/imports off the HTTP request.
+        'queue_connection' => env('UI_LIBRARY_QUEUE_CONNECTION', env('QUEUE_CONNECTION', 'sync')),
         'queue_name' => env('UI_LIBRARY_QUEUE_NAME', 'default'),
 
         /*

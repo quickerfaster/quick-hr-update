@@ -257,7 +257,14 @@ class TenantMiddlewareTest extends TestCase
     {
         $content = file_get_contents($this->jobPath('ProvisionAccount.php'));
         $this->assertStringContainsString('runMigrations', $content);
-        $this->assertStringContainsString("app('migrator')", $content);
+
+        // The migration work itself lives in the shared TenantMigrator so the
+        // deploy-time `tenants:seed` command can reuse it for existing tenants.
+        $this->assertStringContainsString('TenantMigrator::migrate', $content);
+
+        $migrator = file_get_contents($this->basePath() . '/app/Support/TenantMigrator.php');
+        $this->assertStringContainsString("app('migrator')", $migrator);
+        $this->assertStringContainsString("usingConnection('client'", $migrator);
     }
 
     #[Test]

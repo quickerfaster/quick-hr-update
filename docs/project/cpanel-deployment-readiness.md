@@ -333,3 +333,52 @@ Guards added with the pipeline:
 - mail-tester.com score ≥ 9/10.
 - Gmail "Show original" → SPF: PASS, DKIM: PASS, DMARC: PASS.
 - Invitation email lands in the inbox, not Spam.
+
+---
+
+## 11. Queued exports & imports (thousands of rows)
+
+**Behaviour:** DataTable exports and imports no longer run inline. `ExportController::queueExport()` and `ImportForm::startImport()` dispatch `GenerateExport` / `ProcessImport`, which fan out into `ExportChunk` / `ProcessImportChunk` jobs and finish with `FinalizeExportZip`.
+
+**Why the queue is safe with database-per-tenant:** the central worker runs against the **central** DB, so a naive job would read/write the wrong tenant. Every export/import job now uses `QuickerFaster\UILibrary\Jobs\Concerns\TenantAwareJob`, which:
+
+1. captures `database.connections.mysql.database` in the constructor — i.e. at dispatch time, while `ResolveTenant` has the tenant DB active;
+2. re-applies it when the job runs on the worker via the `SwitchTenantDatabase` job middleware, then restores the previous connection in `finally`.
+
+So the job reads the right tenant DB, writes `exports`/`export_chunks` there, and writes its own queue row to the **central** `jobs` table.
+
+**Configuration:**
+
+| Variable | Value | Purpose |
+|---|---|---|
+| `QUEUE_CONNECTION` | `database` | Default queue driver |
+| `DB_QUEUE_CONNECTION` | `central` | Queue table lives in the central DB (shared by all tenants) |
+| `UI_LIBRARY_QUEUE_CONNECTION` | *(unset)* | Falls back to `QUEUE_CONNECTION`; set to `sync` to force inline runs |
+| `DB_QUEUE_RETRY_AFTER` | `320` | Seconds before a reserved job is re-delivered — **must exceed the longest job timeout** |
+
+**The cron worker is mandatory.** Without it the export modal sits on *"Initializing export…"* forever, because the `exports` row stays `pending` and no chunk is ever processed. Both environments already document the cron in `.cpanel.yml`:
+
+```
+* * * * * /home/quickerf/widelyhr_staging/worker.sh >> /dev/null 2>&1   # staging
+* * * * * /home/quickerf/widelyhr/worker.sh         >> /dev/null 2>&1   # production
+```
+
+`worker.sh` runs `php artisan queue:work --queue=default --max-time=55 --timeout=310 --sleep=3 --tries=3` under an `flock` guard, so runs never overlap.
+
+**Large-export tuning notes:**
+
+- Each chunk is a bounded query (`limit` records), so per-job work stays small; raise `chunk_size` only if the worker has headroom.
+- Job timeouts: `GenerateExport` / `ProcessImport` 120s; `ExportChunk` / `ProcessImportChunk` / `FinalizeExportZip` 300s, all with `$tries = 1` and `$failOnTimeout = true`. `--timeout=310` gives 10s of headroom over the 300s maximum.
+- Keep `DB_QUEUE_RETRY_AFTER` **above** the 300s job timeout (`320`). If it is lower (the Laravel default is `90`), a reserved job can be re-delivered while it is still running, the re-delivery counts as a second attempt, and `$tries = 1` fails the job.
+- Imports/exports are written to the private prefix `storage/app/private/tenants/{db}/private/...` (see §4/§10 in [`docs/consuming-app/storage-deployment.md`](../consuming-app/storage-deployment.md)). Confirm that directory is writable after each deploy.
+- After any deploy that touches job classes, restart the worker (`php artisan queue:restart` — the running `queue:work` picks it up on its next loop; the cron worker restarts every minute anyway).
+
+**Verification:**
+
+1. Export a small dataset → the modal moves past *Initializing*, progress bar advances, and a file link appears.
+2. Export a large dataset (thousands of rows) → `exports.status` walks `pending → processing → completed`, `export_chunks` rows appear per chunk, and the request returns immediately (no browser hang).
+3. Import a CSV → the **Import** and **Export Template** items now appear in the DataTable **Tools** menu for `company_admin`, progress advances, and rows land in the tenant DB.
+4. `php artisan queue:failed` is empty.
+5. Confirm the storage path is tenant-prefixed, e.g. `storage/app/private/tenants/quickerf_staging_client_001/private/exports/…`.
+
+**Note on the Import menu:** it is **config-driven, not permission-driven**. `DefaultAuthorizationProvider::canImport()` passes for `company_admin`, but `resources/config/user.php` → `home`/other views → `controls.files` must declare an `import` key for the menu item to render. The library's `src/Core/Admin/Data/user.php` now ships `'import' => ['0' => 'csv', '1' => 'xls']`. Any tenant with a locally published copy of that config file needs the same key added.
