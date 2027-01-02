@@ -43,6 +43,18 @@ class ImpersonationTest extends TestCase
     }
 
     #[Test]
+    public function impersonation_banner_is_injected_into_html_responses()
+    {
+        // The library layout has no banner slot, so the middleware injects the
+        // banner into the rendered HTML.
+        $middleware = $this->read('app/Http/Middleware/ImpersonationBanner.php');
+        $this->assertStringContainsString('injectBanner', $middleware);
+        $this->assertStringContainsString("view('components.impersonation-banner')", $middleware);
+        $this->assertStringContainsString("stripos(\$content, '<body')", $middleware);
+        $this->assertStringContainsString('text/html', $middleware);
+    }
+
+    #[Test]
     public function impersonation_session_uses_the_central_connection()
     {
         // Created on the central domain, validated on the tenant subdomain
