@@ -43,6 +43,22 @@ class ImpersonationTest extends TestCase
     }
 
     #[Test]
+    public function accounts_page_lists_clients_with_login_as_actions()
+    {
+        $routes = $this->read('routes/web.php');
+        $this->assertStringContainsString("Route::get('/system/accounts'", $routes);
+        $this->assertStringContainsString("'accounts'", $routes);
+
+        $controller = $this->read('app/Http/Controllers/ImpersonationController.php');
+        $this->assertStringContainsString('public function accounts(Request $request)', $controller);
+        $this->assertStringContainsString('PlatformRoles::ROLES', $controller);
+
+        $view = $this->read('resources/views/system/accounts.blade.php');
+        $this->assertStringContainsString('/system/impersonate/', $view);
+        $this->assertStringContainsString('@csrf', $view);
+    }
+
+    #[Test]
     public function only_platform_roles_may_impersonate_and_never_platform_staff()
     {
         $controller = $this->read('app/Http/Controllers/ImpersonationController.php');

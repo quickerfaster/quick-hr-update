@@ -118,6 +118,11 @@ Route::get('/demo', function () {
 })->name('demo');
 
 // ── Impersonation (Login-as for support) ────────────────────────
+// Accounts list with "Login as" actions — central domain only.
+Route::get('/system/accounts', [\App\Http\Controllers\ImpersonationController::class, 'accounts'])
+    ->middleware(['web', 'auth'])
+    ->name('system.accounts');
+
 // Start impersonation — central domain only (support agent action)
 Route::post('/system/impersonate/{userId}', [\App\Http\Controllers\ImpersonationController::class, 'start'])
     ->middleware(['web', 'auth']);

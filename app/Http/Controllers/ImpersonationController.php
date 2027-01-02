@@ -80,6 +80,31 @@ class ImpersonationController
     }
 
     /**
+     * List client (non-platform) accounts with a "Login as" action.
+     *
+     * GET /system/accounts
+     */
+    public function accounts(Request $request)
+    {
+        $caller = Auth::user();
+
+        if (!$caller || !$caller->hasAnyRole(self::ALLOWED_CALLER_ROLES)) {
+            abort(403, 'You do not have permission to view accounts.');
+        }
+
+        $users = User::query()
+            ->orderBy('name')
+            ->limit(500)
+            ->get()
+            ->reject(fn (User $user) => $user->hasAnyRole(PlatformRoles::ROLES))
+            ->values();
+
+        return view('system.accounts', [
+            'users' => $users,
+        ]);
+    }
+
+    /**
      * Complete the impersonation on the tenant subdomain.
      *
      * Validates the token, logs in as the target user (from the tenant DB),
