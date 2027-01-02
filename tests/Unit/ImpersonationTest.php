@@ -43,15 +43,20 @@ class ImpersonationTest extends TestCase
     }
 
     #[Test]
-    public function impersonation_banner_is_injected_into_html_responses()
+    public function impersonation_banner_is_rendered_by_the_layout()
     {
-        // The library layout has no banner slot, so the middleware injects the
-        // banner into the rendered HTML.
+        // The library layout includes the banner in both content modes
+        // (horizontal + sidebar), inside <main> so it does not cover the nav.
+        $layout = $this->readLibrary('src/Resources/views/components/layouts/navigation-layout.blade.php');
+        $this->assertStringContainsString("@includeIf('components.impersonation-banner')", $layout);
+
+        // The banner must not be sticky (it would cover the fixed top nav).
+        $banner = $this->read('resources/views/components/impersonation-banner.blade.php');
+        $this->assertStringNotContainsString('position: sticky', $banner);
+
+        // The middleware shares the view variables the banner reads.
         $middleware = $this->read('app/Http/Middleware/ImpersonationBanner.php');
-        $this->assertStringContainsString('injectBanner', $middleware);
-        $this->assertStringContainsString("view('components.impersonation-banner')", $middleware);
-        $this->assertStringContainsString("stripos(\$content, '<body')", $middleware);
-        $this->assertStringContainsString('text/html', $middleware);
+        $this->assertStringContainsString("view()->share('impersonation_active', true)", $middleware);
     }
 
     #[Test]
@@ -104,6 +109,14 @@ class ImpersonationTest extends TestCase
 
         $this->assertStringContainsString("['super_admin', 'platform_admin', 'support_agent']", $controller);
         $this->assertStringContainsString('PlatformRoles::ROLES', $controller);
+    }
+
+    private function readLibrary(string $relativePath): string
+    {
+        $path = dirname($this->basePath(), 1) . '/ui-library/' . $relativePath;
+        $this->assertFileExists($path);
+
+        return file_get_contents($path);
     }
 
     private function basePath(): string

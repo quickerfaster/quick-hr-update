@@ -1,5 +1,5 @@
 @if (!empty($impersonation_active))
-<div style="background: #FF6F00; color: white; text-align: center; padding: 8px 16px; font-size: 0.9rem; font-weight: 500; position: sticky; top: 0; z-index: 9999;">
+<div style="background: #FF6F00; color: white; text-align: center; padding: 8px 16px; font-size: 0.9rem; font-weight: 500; border-radius: 8px; margin-bottom: 12px;">
     <i class="fas fa-user-shield me-2"></i>
     WidelyHR support is assisting you in this session.
     <form method="POST" action="/impersonation/end" style="display:inline; margin-left: 12px;">
