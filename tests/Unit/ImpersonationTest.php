@@ -43,6 +43,23 @@ class ImpersonationTest extends TestCase
     }
 
     #[Test]
+    public function accounts_view_overrides_the_library_placeholder()
+    {
+        // The library's System catch-all is registered before the app's web
+        // routes, so /system/accounts resolves qf-core::system.accounts. The
+        // app overrides that view.
+        $this->assertFileExists($this->basePath() . '/resources/views/vendor/qf-core/system/accounts.blade.php');
+        $this->assertFileExists($this->basePath() . '/resources/views/system/accounts.blade.php');
+
+        $override = $this->read('resources/views/vendor/qf-core/system/accounts.blade.php');
+        $this->assertStringContainsString("@include('system.accounts')", $override);
+
+        // The view is self-sufficient: the catch-all only passes $id.
+        $view = $this->read('resources/views/system/accounts.blade.php');
+        $this->assertStringContainsString('$users = $users ??', $view);
+    }
+
+    #[Test]
     public function accounts_page_lists_clients_with_login_as_actions()
     {
         $routes = $this->read('routes/web.php');

@@ -1,8 +1,21 @@
 {{--
     Client accounts list with "Login as" (impersonation) actions.
 
-    Central domain only. Rendered by ImpersonationController@accounts.
+    Central domain only. Rendered by ImpersonationController@accounts, and also
+    via the library's System catch-all (which resolves qf-core::system.accounts
+    → resources/views/vendor/qf-core/system/accounts.blade.php → this view).
+    The catch-all only passes $id, so fetch the accounts here when $users is
+    not provided.
 --}}
+@php
+    $users = $users ?? \App\Models\User::query()
+        ->orderBy('name')
+        ->limit(500)
+        ->get()
+        ->reject(fn ($u) => $u->hasAnyRole(\App\Support\PlatformRoles::ROLES))
+        ->values();
+@endphp
+
 <x-qf::navigation-layout context="accounts" moduleName="system" :overrides="[]">
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
