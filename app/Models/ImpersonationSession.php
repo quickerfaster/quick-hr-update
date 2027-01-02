@@ -12,6 +12,17 @@ use Illuminate\Database\Eloquent\Model;
  */
 class ImpersonationSession extends Model
 {
+    /**
+     * Always use the MAIN (central) database.
+     *
+     * The session is created on the central domain but validated/completed on
+     * the tenant subdomain, where ResolveTenant switches the default connection
+     * to the tenant DB. Without pinning the connection, findValidToken() would
+     * query the tenant DB and never find the row → 403 "Invalid or expired
+     * impersonation token".
+     */
+    protected $connection = 'central';
+
     protected $fillable = [
         'support_user_id',
         'target_user_id',

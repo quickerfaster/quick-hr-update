@@ -43,6 +43,16 @@ class ImpersonationTest extends TestCase
     }
 
     #[Test]
+    public function impersonation_session_uses_the_central_connection()
+    {
+        // Created on the central domain, validated on the tenant subdomain
+        // (where ResolveTenant switches the default connection) — the model
+        // must pin the central connection or findValidToken() 403s.
+        $model = $this->read('app/Models/ImpersonationSession.php');
+        $this->assertStringContainsString("protected \$connection = 'central';", $model);
+    }
+
+    #[Test]
     public function accounts_view_overrides_the_library_placeholder()
     {
         // The library's System catch-all is registered before the app's web
