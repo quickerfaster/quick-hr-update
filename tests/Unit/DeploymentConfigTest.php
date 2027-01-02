@@ -423,6 +423,33 @@ class DeploymentConfigTest extends TestCase
         $this->assertStringContainsString('Do NOT copy the repository root .env.example', $stagingEnv);
     }
 
+    #[Test]
+    public function cpanel_yml_warns_when_staging_env_enables_the_demo()
+    {
+        $yml = $this->read('.cpanel.yml');
+
+        // Both keys must be flagged: routes/console.php registers the weekly
+        // ResetDemoDatabase job only when BOTH are non-empty, so a .env that
+        // sets only the subdomain still needs a warning.
+        $this->assertStringContainsString("grep -Eq '^TENANCY_DEMO_DATABASE=.+'", $yml);
+        $this->assertStringContainsString("grep -Eq '^TENANCY_DEMO_SUBDOMAIN=.+'", $yml);
+        $this->assertStringContainsString('staging .env sets TENANCY_DEMO_SUBDOMAIN', $yml);
+    }
+
+    #[Test]
+    public function cpanel_yml_mail_alignment_accepts_a_parent_domain()
+    {
+        $yml = $this->read('.cpanel.yml');
+
+        // Staging serves from staging.widelyhr.com but sends mail as
+        // noreply@widelyhr.com. Comparing the app domain against the mail
+        // domain (instead of the reverse) treats that as aligned, so the
+        // deliverability warning is not raised for a legitimate setup.
+        $this->assertStringContainsString('MAIL_DOMAIN="${ENV_MAIL_FROM#*@}"', $yml);
+        $this->assertStringContainsString('case "$ENV_APP_DOMAIN" in', $yml);
+        $this->assertStringContainsString('"$MAIL_DOMAIN"|*".$MAIL_DOMAIN") ;;', $yml);
+    }
+
     private function basePath(): string
     {
         return dirname(__DIR__, 2);

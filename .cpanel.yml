@@ -100,6 +100,9 @@ deployment:
         if grep -Eq '^TENANCY_DEMO_DATABASE=.+' "$DEPLOYPATH/.env"; then
           echo "WARNING: staging .env sets TENANCY_DEMO_DATABASE — demo is disabled on staging; leave TENANCY_DEMO_SUBDOMAIN and TENANCY_DEMO_DATABASE empty." >> "$LOGFILE"
         fi
+        if grep -Eq '^TENANCY_DEMO_SUBDOMAIN=.+' "$DEPLOYPATH/.env"; then
+          echo "WARNING: staging .env sets TENANCY_DEMO_SUBDOMAIN — demo is disabled on staging; leave TENANCY_DEMO_SUBDOMAIN and TENANCY_DEMO_DATABASE empty. With both set, routes/console.php registers the weekly ResetDemoDatabase job against that database." >> "$LOGFILE"
+        fi
       fi
 
       # Mail deliverability: the From domain must align with the app domain so
@@ -107,8 +110,12 @@ deployment:
       ENV_MAIL_FROM=$(grep -E '^MAIL_FROM_ADDRESS=' "$DEPLOYPATH/.env" | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '[:space:]')
       if [ -n "$ENV_MAIL_FROM" ] && [ -n "$ENV_APP_DOMAIN" ]; then
         MAIL_DOMAIN="${ENV_MAIL_FROM#*@}"
-        case "$MAIL_DOMAIN" in
-          "$ENV_APP_DOMAIN"|*".$ENV_APP_DOMAIN") ;;
+        # Aligned when the two domains are the same OR one is a subdomain of the
+        # other. The parent case matters on staging: the app lives on
+        # staging.widelyhr.com but mail is sent from noreply@widelyhr.com, which
+        # is in the same registrable domain and passes SPF/DKIM/DMARC.
+        case "$ENV_APP_DOMAIN" in
+          "$MAIL_DOMAIN"|*".$MAIL_DOMAIN") ;;
           *) echo "WARNING: MAIL_FROM_ADDRESS domain '$MAIL_DOMAIN' is not aligned with TENANCY_APP_DOMAIN '$ENV_APP_DOMAIN' — SPF/DKIM/DMARC alignment will fail and mail may land in Spam. Set MAIL_FROM_ADDRESS to an address on $ENV_APP_DOMAIN or authenticate the sending domain." >> "$LOGFILE" ;;
         esac
       fi
